@@ -1,38 +1,102 @@
 #if UNITY_EDITOR
+using System;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
 
 namespace OneMillionFruit.Editor
 {
     /// <summary>
-    /// One-Click Unity 6 URP Scene Builder!
-    /// Open this project in Unity Hub (Unity 6000.0+), then click:
-    ///   One Million Fruit -> Build Complete Game (URP)
-    /// Generates URP Pipeline + SSAO + ACES Volume + all real Poly Haven PBR materials
-    /// + full village courtyard with 17 native CC0 FBX models + 2K Sunset HDRI skybox
-    /// + 9 stage archway gates + lake + windmill + drivable vehicle + GPU-instanced
-    /// 87.6M-tree 3-sector orchards + Rigidbody fruit avalanche physics!
+    /// Zero-Click Unity 6 URP Scene & Build Automation!
+    /// Opens automatically on first project load via [InitializeOnLoad] and builds:
+    ///   - Active Input Handling = Both (WASD/Mouse + Mobile Touch)
+    ///   - URP Pipeline + HDR + 4x MSAA + 4-Cascade Shadows + ScreenSpaceAmbientOcclusion (SSAO)
+    ///   - ACES Filmic + Bloom + Split Toning + Vignette + Film Grain Volume
+    ///   - 2K Sunset HDRI Skybox + ReflectionProbe + 17 PBR CC0 FBX models (auto URP + grounded)
+    ///   - 3 colossal 120° sector orchards (~87.6M GPU-instanced trees) + Rigidbody fruit physics
+    /// Also exposes batch-mode build methods for Windows (.exe) and Android (.apk)!
     /// </summary>
+    [InitializeOnLoad]
     public static class OneMillionFruitSetup
     {
         private const string ART = "Assets/Art";
         private const string MAT_DIR = "Assets/Materials";
         private const string SET_DIR = "Assets/Settings";
         private const string SCENE_PATH = "Assets/Scenes/OneMillionFruit.unity";
+        private const string AUTOBUILD_KEY = "OMF_AutoBuildAttempted_v12";
+
+        static OneMillionFruitSetup()
+        {
+            if (Application.isBatchMode) return;
+            if (SessionState.GetBool(AUTOBUILD_KEY, false)) return;
+            if (File.Exists(SCENE_PATH)) return;
+            SessionState.SetBool(AUTOBUILD_KEY, true);
+            EditorApplication.delayCall += () =>
+            {
+                if (!File.Exists(SCENE_PATH))
+                {
+                    Debug.Log("[One Million Fruit] İlk açılış algılandı — tüm Unity 6 URP sahnesi ve SSAO otomatik kuruluyor...");
+                    BuildCompleteGameInternal(showDialog: false);
+                }
+            };
+        }
 
         [MenuItem("One Million Fruit/Build Complete Game (URP)")]
-        public static void BuildCompleteGame()
+        public static void BuildCompleteGame() => BuildCompleteGameInternal(showDialog: !Application.isBatchMode);
+
+        public static void BuildCompleteGameBatch() => BuildCompleteGameInternal(showDialog: false);
+
+        [MenuItem("One Million Fruit/Build Windows (.exe)")]
+        public static void BuildWindowsExe()
+        {
+            if (!File.Exists(SCENE_PATH)) BuildCompleteGameInternal(showDialog: false);
+            EnsureDir("Builds/Windows");
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { SCENE_PATH },
+                locationPathName = "Builds/Windows/OneMillionFruit.exe",
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+            var report = BuildPipeline.BuildPlayer(opts);
+            Debug.Log("[One Million Fruit] Windows build sonucu: " + report.summary.result);
+            if (!Application.isBatchMode)
+                EditorUtility.DisplayDialog("Windows Build", "Sonuç: " + report.summary.result + "\nKonum: Builds/Windows/OneMillionFruit.exe", "Tamam");
+        }
+
+        [MenuItem("One Million Fruit/Build Android (.apk)")]
+        public static void BuildAndroidApk()
+        {
+            if (!File.Exists(SCENE_PATH)) BuildCompleteGameInternal(showDialog: false);
+            EnsureDir("Builds/Android");
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { SCENE_PATH },
+                locationPathName = "Builds/Android/OneMillionFruit.apk",
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+            var report = BuildPipeline.BuildPlayer(opts);
+            Debug.Log("[One Million Fruit] Android build sonucu: " + report.summary.result);
+            if (!Application.isBatchMode)
+                EditorUtility.DisplayDialog("Android Build", "Sonuç: " + report.summary.result + "\nKonum: Builds/Android/OneMillionFruit.apk", "Tamam");
+        }
+
+        private static void BuildCompleteGameInternal(bool showDialog)
         {
             EnsureDir(MAT_DIR);
             EnsureDir(SET_DIR);
             EnsureDir("Assets/Scenes");
 
+            ConfigureProjectSettings();
             ConfigureImporters();
             AssetDatabase.Refresh();
 
@@ -47,16 +111,43 @@ namespace OneMillionFruit.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE_PATH, true) };
             AssetDatabase.SaveAssets();
 
-            EditorUtility.DisplayDialog(
-                "One Million Fruit — Hazır!",
-                "Unity 6 URP sahnesi başarıyla kuruldu!\n\n" +
-                "• URP + SSAO + ACES Filmic + Bloom + Split Toning\n" +
-                "• Gerçek 2K Sunset HDRI Skybox & ReflectionProbe\n" +
-                "• 17 gerçek CC0 Poly Haven .fbx model & 9 PBR doku seti\n" +
-                "• 3 dev 120° sektör bahçe (29m base kenarı, ~87.6M ağaç)\n" +
-                "• Gerçek Rigidbody meyve sekme/yuvarlanma fiziği\n\n" +
-                "Şimdi üstteki ▶ Play tuşuna basıp oynayabilirsiniz!",
-                "Harika!");
+            Debug.Log("[One Million Fruit] Unity 6 URP sahnesi, SSAO, ACES Volume ve 17 CC0 FBX otomatik kuruldu!");
+
+            if (showDialog)
+            {
+                EditorUtility.DisplayDialog(
+                    "One Million Fruit — Hazır!",
+                    "Unity 6 URP sahnesi ve SSAO otomatik kuruldu!\n\n" +
+                    "• Active Input Handling: Both (PC + Mobil)\n" +
+                    "• URP + Otomatik SSAO + ACES Filmic + Bloom + Split Toning\n" +
+                    "• Gerçek 2K Sunset HDRI Skybox & ReflectionProbe\n" +
+                    "• 17 gerçek CC0 Poly Haven .fbx model & 9 PBR doku seti\n" +
+                    "• 3 dev 120° sektör bahçe (29m base kenarı, ~87.6M ağaç)\n" +
+                    "• Gerçek Rigidbody meyve sekme/yuvarlanma fiziği\n\n" +
+                    "Şimdi üstteki ▶ Play tuşuna basıp oynayabilirsiniz!",
+                    "Harika!");
+            }
+        }
+
+        private static void ConfigureProjectSettings()
+        {
+            try
+            {
+                PlayerSettings.companyName = "OneMillionFruit";
+                PlayerSettings.productName = "One Million Fruit";
+                var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+                if (assets != null && assets.Length > 0)
+                {
+                    var so = new SerializedObject(assets[0]);
+                    var prop = so.FindProperty("activeInputHandler");
+                    if (prop != null && prop.intValue != 2)
+                    {
+                        prop.intValue = 2; // Both (Legacy Input Manager + Input System)
+                        so.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[One Million Fruit] ProjectSettings otomatik ayarı atlandı: " + e.Message); }
         }
 
         private static void EnsureDir(string p)
@@ -131,6 +222,7 @@ namespace OneMillionFruit.Editor
                 rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
                 AssetDatabase.CreateAsset(rendererData, renPath);
             }
+            EnsureSSAOFeature(rendererData);
 
             var urpAsset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(pipePath);
             if (urpAsset == null)
@@ -146,6 +238,52 @@ namespace OneMillionFruit.Editor
             GraphicsSettings.defaultRenderPipeline = urpAsset;
             QualitySettings.renderPipeline = urpAsset;
             return urpAsset;
+        }
+
+        private static void EnsureSSAOFeature(UniversalRendererData rendererData)
+        {
+            try
+            {
+                var ssaoType = Type.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion, Unity.RenderPipelines.Universal.Runtime");
+                if (ssaoType == null) return;
+
+                var so = new SerializedObject(rendererData);
+                var featProp = so.FindProperty("m_RendererFeatures");
+                var mapProp = so.FindProperty("m_RendererFeatureMap");
+                if (featProp == null || mapProp == null) return;
+
+                for (int i = 0; i < featProp.arraySize; i++)
+                {
+                    var el = featProp.GetArrayElementAtIndex(i).objectReferenceValue;
+                    if (el != null && el.GetType() == ssaoType) return;
+                }
+
+                var ssao = ScriptableObject.CreateInstance(ssaoType);
+                ssao.name = "OMF_SSAO";
+                AssetDatabase.AddObjectToAsset(ssao, rendererData);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ssao, out _, out long localId);
+
+                // Tune SHRED A BILLION / Potato Please-style grounded contact shadows
+                var sso = new SerializedObject(ssao);
+                var settings = sso.FindProperty("m_Settings");
+                if (settings != null)
+                {
+                    var intensity = settings.FindPropertyRelative("Intensity");
+                    var radius = settings.FindPropertyRelative("Radius");
+                    if (intensity != null) intensity.floatValue = 0.45f;
+                    if (radius != null) radius.floatValue = 0.35f;
+                    sso.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                featProp.InsertArrayElementAtIndex(featProp.arraySize);
+                featProp.GetArrayElementAtIndex(featProp.arraySize - 1).objectReferenceValue = ssao;
+                mapProp.InsertArrayElementAtIndex(mapProp.arraySize);
+                mapProp.GetArrayElementAtIndex(mapProp.arraySize - 1).longValue = localId;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(rendererData);
+                rendererData.SetDirty();
+            }
+            catch (Exception e) { Debug.LogWarning("[One Million Fruit] SSAO otomatik eklenemedi: " + e.Message); }
         }
 
         private static VolumeProfile CreateVolumeProfile()
