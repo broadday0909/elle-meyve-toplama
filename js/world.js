@@ -884,7 +884,7 @@ export function buildWorld(scene) {
     orange: new THREE.MeshPhongMaterial({ map: createOrangePeelTexture(), shininess: 48, specular: 0xffdfb8, emissive: 0x2b1104 }),
   };
 
-  const MAX_VISIBLE_FRUITS_PER_TYPE = 3400;
+  const MAX_VISIBLE_FRUITS_PER_TYPE = 4400;
   const fruitInsts = {};
   for (const type of ['apple', 'pear', 'orange']) {
     const specs = treeSpecsByType[type];
@@ -974,7 +974,7 @@ export function buildWorld(scene) {
   }
 
   // Fast Proximity-Streamed Fruit Instance Sync:
-  // Every tree within 60m of player renders ALL 100 (normal) or ALL 500 (giant) remaining fruits!
+  // Every tree within 72m of player renders ALL 100 (normal) or ALL 500 (giant) remaining fruits!
   const fDummy = new THREE.Object3D();
   function syncNearbyFruits(px, pz) {
     const counts = { apple: 0, pear: 0, orange: 0 };
@@ -983,7 +983,7 @@ export function buildWorld(scene) {
       const t = trees[i];
       if (t.remaining <= 0) continue;
       const d = Math.hypot(t.x - px, t.z - pz);
-      if (d < 62) nearby.push({ t, d });
+      if (d < 72) nearby.push({ t, d });
     }
     nearby.sort((a, b) => a.d - b.d);
 
@@ -1015,7 +1015,7 @@ export function buildWorld(scene) {
 
   // 12. Perimeter Pine Forest along Valley Ridge
   const pinePositions = [];
-  for (let i = 0; i < 280; i++) {
+  for (let i = 0; i < 360; i++) {
     const a = rand() * Math.PI * 2;
     const rad = PLAY_RADIUS - 6 + rand() * 52;
     const px = Math.cos(a) * rad;
@@ -1043,7 +1043,7 @@ export function buildWorld(scene) {
   });
   const grassGeo = new THREE.PlaneGeometry(1.15, 0.72);
   const grassTufts = [];
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 560; i++) {
     const a = rand() * Math.PI * 2;
     const rad = 24 + rand() * (PLAY_RADIUS - 32);
     const gx = Math.cos(a) * rad;
