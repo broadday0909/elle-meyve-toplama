@@ -1,15 +1,22 @@
-# 🌳 Elle Meyve Toplama Oyunu
+# 🌳 Altın Bahçe 3D — Yürünebilir Meyve Toplama Oyunu
 
-Tarayıcıda doğrudan oynanabilen, saf HTML / CSS / JavaScript ile hazırlanmış basit ve eğlenceli bir elle meyve toplama oyunu.
+Three.js ile yapılmış, hem bilgisayarda hem de telefonda doğrudan tarayıcıdan oynanabilen **3D açık dünya meyve toplama oyunu**.
 
-## Özellikler
-- **Elle kontrol**: Fare veya dokunmatik ekranla meyveleri tıkla ya da sürükleyerek topla (`✋` / `✊` el imleci).
-- **Farklı meyveler**: Elma (`+10`), Portakal (`+15`), Şeftali (`+20`), Çilek (`+20`), Üzüm (`+25`) ve süre kazandıran Altın Elma (`+50` & `+3 sn`).
-- **Engeller**: Arı ve çürük meyvelere dokunursan puan ve can kaybedersin.
-- **Kombo sistemi**: Hızlı toplamalarda `x2` ve `x3` çarpanı.
-- **Ses efektleri**: Web Audio API ile üretilmiş yerleşik sesler (ek dosya gerektirmez).
-- **Rekor kaydı**: En yüksek skor tarayıcıda `localStorage` ile saklanır.
-- **Duraklatma**: `P` veya `Esc` tuşuyla ya da sağ üstteki butonla duraklatılabilir.
+## 🌍 Dünya & Bölgeler
+- **Köy Meydanı:** Işıklı Pazar Standı, kırmızı çatılı çiftlik evi ve dönen yel değirmeni.
+- **🍎 Elma Korusu:** Elma ve armut ağaçları.
+- **🍊 Narenciye Vadisi:** Portakal ağaçları.
+- **🍑 Şeftali Tepesi:** Pembe çiçekli bahar ağaçları.
+- **🌟 Altın Zirve:** Yüksek tepede nadir Altın Elmalar (`+100 🪙`).
+- **💧 Zümrüt Gölet:** Nilüferli gölet ve sahil.
 
-## Nasıl Oynanır?
-`index.html` dosyasını herhangi bir modern tarayıcıda açman yeterli.
+## 🎮 Kontroller
+- **Telefon / Tablet:** Sol joystick ile yürü, sağ ekranda parmağını sürükleyerek bak, **✋** butonuna veya doğrudan meyveye dokunarak topla. **⚡** koş, **⬆** zıpla, **📷** kamera geçişi.
+- **Bilgisayar:** `WASD` / Ok tuşları ile yürü, `Shift` koş, `Boşluk` zıpla, fare ile etrafa bak, `Sol Tık` veya `E` ile topla/sat, `V` ile 1./3. şahıs kamera değiştir, `M` ile pazar menüsünü aç.
+
+## ✨ Özellikler
+- 1. Şahıs (3D el + içinde meyve biriken sepet) ve 3. Şahıs (çiftçi karakter) kamera geçişi
+- Pazar standında meyve satışı ve 4 geliştirme: **Sepet Kapasitesi**, **Hız Çizmesi**, **Uzun Uzanma**, **Meyve Mıknatısı**
+- Görev zinciri, seviye sistemi, mini harita radarı ve otomatik kayıt (`localStorage`)
+- Devriye gezen arılar, uçuşan kelebekler, kayan bulutlar ve Web Audio API ses efektleri
+- Yerel `vendor/three.module.min.js` (dış CDN gerektirmez)
