@@ -124,33 +124,42 @@ function makeSpokedWheel(radius = 0.28, thickness = 0.055) {
   return w;
 }
 
-export function buildGearMesh(gearId, isFirstPerson = false) {
+export function buildGearMesh(gearId, isFirstPerson = false, realModels = null) {
   const root = new THREE.Group();
   const wheels = [];
   const fruitMount = new THREE.Group();
   root.add(fruitMount);
 
   if (gearId === 'kova') {
-    const pts = [
-      new THREE.Vector2(0.0, -0.17),
-      new THREE.Vector2(0.165, -0.17),
-      new THREE.Vector2(0.235, 0.16),
-      new THREE.Vector2(0.245, 0.18),
-      new THREE.Vector2(0.222, 0.18),
-      new THREE.Vector2(0.155, -0.145),
-    ];
-    const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), metalMat);
-    body.castShadow = true; root.add(body);
-    [0.09, -0.07].forEach((by, i) => {
-      const r = i === 0 ? 0.22 : 0.19;
-      const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.01, 8, 28), ironMat);
-      band.rotation.x = Math.PI / 2; band.position.y = by; root.add(band);
-    });
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.238, 0.011, 10, 28, Math.PI), ironMat);
-    handle.position.y = 0.16; root.add(handle);
-    const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.12, 8, 12), darkWoodMat);
-    grip.rotation.z = Math.PI / 2; grip.position.y = 0.398; root.add(grip);
-    fruitMount.position.y = 0.12;
+    if (realModels && realModels.wooden_bucket_01) {
+      const m = realModels.wooden_bucket_01.clone(true);
+      m.scale.setScalar(isFirstPerson ? 0.92 : 0.98);
+      m.position.y = -0.2;
+      m.traverse((n) => { if (n.isMesh && isFirstPerson) n.castShadow = false; });
+      root.add(m);
+      fruitMount.position.y = 0.14;
+    } else {
+      const pts = [
+        new THREE.Vector2(0.0, -0.17),
+        new THREE.Vector2(0.165, -0.17),
+        new THREE.Vector2(0.235, 0.16),
+        new THREE.Vector2(0.245, 0.18),
+        new THREE.Vector2(0.222, 0.18),
+        new THREE.Vector2(0.155, -0.145),
+      ];
+      const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), metalMat);
+      body.castShadow = true; root.add(body);
+      [0.09, -0.07].forEach((by, i) => {
+        const r = i === 0 ? 0.22 : 0.19;
+        const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.01, 8, 28), ironMat);
+        band.rotation.x = Math.PI / 2; band.position.y = by; root.add(band);
+      });
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.238, 0.011, 10, 28, Math.PI), ironMat);
+      handle.position.y = 0.16; root.add(handle);
+      const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.12, 8, 12), darkWoodMat);
+      grip.rotation.z = Math.PI / 2; grip.position.y = 0.398; root.add(grip);
+      fruitMount.position.y = 0.12;
+    }
   } else if (gearId === 'cuval') {
     const pts = [
       new THREE.Vector2(0.0, -0.27),
@@ -191,27 +200,36 @@ export function buildGearMesh(gearId, isFirstPerson = false) {
     fruitMount.position.set(0, 0.32 * s, -0.04 * s);
     root.add(g);
   } else {
-    // Realistic Sculpted Wicker Harvest Basket
-    const pts = [
-      new THREE.Vector2(0.0, -0.14),
-      new THREE.Vector2(0.14, -0.135),
-      new THREE.Vector2(0.208, -0.04),
-      new THREE.Vector2(0.238, 0.085),
-      new THREE.Vector2(0.218, 0.12),
-    ];
-    const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 30), wickerMat);
-    bowl.castShadow = true; root.add(bowl);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.226, 0.022, 12, 30), darkWoodMat);
-    rim.rotation.x = Math.PI / 2; rim.position.y = 0.108; root.add(rim);
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.214, 0.017, 10, 26, Math.PI), wickerMat);
-    arch.position.y = 0.115; root.add(arch);
-    [-0.21, 0.21].forEach((sx) => {
-      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.011, 8, 12), leatherMat);
-      strap.position.set(sx, 0.112, 0); strap.rotation.y = Math.PI / 2; root.add(strap);
-    });
-    const inner = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), new THREE.MeshStandardMaterial({ color: 0x26160a, roughness: 0.96 }));
-    inner.rotation.x = -Math.PI / 2; inner.position.y = 0.022; root.add(inner);
-    fruitMount.position.y = 0.075;
+    if (realModels && realModels.wicker_basket_01) {
+      const m = realModels.wicker_basket_01.clone(true);
+      m.scale.setScalar(isFirstPerson ? 0.92 : 0.98);
+      m.position.y = -0.18;
+      m.traverse((n) => { if (n.isMesh && isFirstPerson) n.castShadow = false; });
+      root.add(m);
+      fruitMount.position.y = 0.08;
+    } else {
+      // Realistic Sculpted Wicker Harvest Basket
+      const pts = [
+        new THREE.Vector2(0.0, -0.14),
+        new THREE.Vector2(0.14, -0.135),
+        new THREE.Vector2(0.208, -0.04),
+        new THREE.Vector2(0.238, 0.085),
+        new THREE.Vector2(0.218, 0.12),
+      ];
+      const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 30), wickerMat);
+      bowl.castShadow = true; root.add(bowl);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.226, 0.022, 12, 30), darkWoodMat);
+      rim.rotation.x = Math.PI / 2; rim.position.y = 0.108; root.add(rim);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.214, 0.017, 10, 26, Math.PI), wickerMat);
+      arch.position.y = 0.115; root.add(arch);
+      [-0.21, 0.21].forEach((sx) => {
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.011, 8, 12), leatherMat);
+        strap.position.set(sx, 0.112, 0); strap.rotation.y = Math.PI / 2; root.add(strap);
+      });
+      const inner = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), new THREE.MeshStandardMaterial({ color: 0x26160a, roughness: 0.96 }));
+      inner.rotation.x = -Math.PI / 2; inner.position.y = 0.022; root.add(inner);
+      fruitMount.position.y = 0.075;
+    }
   }
 
   return { root, wheels, fruitMount };

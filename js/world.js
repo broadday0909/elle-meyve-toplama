@@ -608,16 +608,17 @@ export function buildWorld(scene) {
   updateLocalTerrain(0, 0);
 
   // 3. Courtyard Cobblestones (PBR Normal + Roughness!) + Dressed Stone Curb + Lantern Posts + Props
+  const plazaMat = new THREE.MeshStandardMaterial({
+    map: cobbleTex,
+    normalMap: createNormalFromTexture(cobbleTex, 2.5),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: createRoughnessFromTexture(cobbleTex, 0.55, 0.94),
+    roughness: 0.88,
+    metalness: 0.05,
+  });
   const plaza = new THREE.Mesh(
     new THREE.CircleGeometry(24, 48),
-    new THREE.MeshStandardMaterial({
-      map: cobbleTex,
-      normalMap: createNormalFromTexture(cobbleTex, 2.5),
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: createRoughnessFromTexture(cobbleTex, 0.55, 0.94),
-      roughness: 0.88,
-      metalness: 0.05,
-    })
+    plazaMat
   );
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.y = 0.045;
@@ -1898,6 +1899,17 @@ export function buildWorld(scene) {
     markTreeChanged,
     resetTrees,
     worldStats,
+    materials: {
+      terrainMat,
+      plazaMat,
+      barkMat,
+      woodMat,
+      darkWoodMat,
+      stoneMat,
+      roofMat,
+      slateRoofMat,
+      fruitMats,
+    },
     animated,
   };
 }

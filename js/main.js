@@ -12,6 +12,7 @@ import {
 } from './items.js';
 import { createDustTexture, createTireTrackTexture } from './textures.js';
 import { createPostFX } from './postfx.js';
+import { loadRealAssets } from './assets.js';
 import {
   buildWorld,
   getTerrainHeight,
@@ -337,7 +338,7 @@ function updateIBL(m) {
   const nextRT = pmrem.fromScene(iblScene, 0.04);
   if (envRT) envRT.dispose();
   envRT = nextRT;
-  scene.environment = envRT.texture;
+  scene.environment = (typeof realAssets !== 'undefined' && realAssets && realAssets.hdrEnv && MOODS[moodIdx].dusk) ? realAssets.hdrEnv : envRT.texture;
 }
 
 // Vehicle & Sprint Dust Plumes + Fading Tire Track Decals
@@ -398,8 +399,9 @@ function rebuildHeldGear() {
   if (fpGearObj) fpGearHolder.remove(fpGearObj.root);
   if (tpGearObj) character.gearMount.remove(tpGearObj.root);
   const id = save.equippedGear === 'tasima_arabasi' ? 'el_arabasi' : save.equippedGear;
-  fpGearObj = buildGearMesh(id, true);
-  tpGearObj = buildGearMesh(id, false);
+  const rm = (typeof realAssets !== 'undefined' && realAssets) ? realAssets.models : null;
+  fpGearObj = buildGearMesh(id, true, rm);
+  tpGearObj = buildGearMesh(id, false, rm);
   tpGearObj.root.scale.setScalar(0.76);
   fpGearHolder.add(fpGearObj.root);
   character.gearMount.add(tpGearObj.root);
@@ -451,27 +453,69 @@ const leafGeoP = new THREE.PlaneGeometry(0.24, 0.14);
 const leafMatP = new THREE.MeshStandardMaterial({ color: 0x4b6a2f, side: THREE.DoubleSide, roughness: 0.85 });
 const fruitGeoP = new THREE.SphereGeometry(0.18, 8, 6);
 
-function spawnHarvestBurst(originPos, targetPos, fruitColor, count = 8, isOneHit = false) {
-  const fMat = new THREE.MeshStandardMaterial({ color: fruitColor, roughness: 0.32 });
-  const n = Math.min(isOneHit ? 38 : 14, Math.max(3, count));
+// Load real Poly Haven CC0 Sunset HDRI, 7 PBR texture sets & 9 photogrammetry 3D models!
+const realAssets = loadRealAssets({
+  renderer,
+  scene,
+  world,
+  onReady: (assets) => {
+    if (assets.hdrEnv && MOODS[moodIdx].dusk) {
+      scene.environment = assets.hdrEnv;
+    }
+    rebuildHeldGear();
+  },
+});
+
+const physicsFruits = [];
+const MAX_PHYSICS_FRUITS = 48;
+
+function spawnHarvestBurst(originPos, targetPos, fruitColor, count = 8, isOneHit = false, fruitType = 'apple') {
+  const realTpl = realAssets.fruitTemplates[fruitType];
+  const fMat = realTpl ? realTpl.mat : new THREE.MeshStandardMaterial({ color: fruitColor, roughness: 0.32 });
+  const fGeo = realTpl ? realTpl.geo : fruitGeoP;
+  const n = Math.min(isOneHit ? 36 : 12, Math.max(3, count));
   for (let i = 0; i < n; i++) {
-    const isLeaf = i % 3 === 0;
-    const mesh = new THREE.Mesh(isLeaf ? leafGeoP : fruitGeoP, isLeaf ? leafMatP : fMat);
+    const isLeaf = i % 4 === 0;
+    const mesh = new THREE.Mesh(isLeaf ? leafGeoP : fGeo, isLeaf ? leafMatP : fMat);
     mesh.position.set(
-      originPos.x + (Math.random() - 0.5) * (isOneHit ? 5.5 : 2.2),
-      originPos.y + (Math.random() - 0.5) * (isOneHit ? 3.2 : 1.5),
-      originPos.z + (Math.random() - 0.5) * (isOneHit ? 5.5 : 2.2)
+      originPos.x + (Math.random() - 0.5) * (isOneHit ? 5.8 : 2.2),
+      originPos.y + (Math.random() - 0.5) * (isOneHit ? 3.2 : 1.4),
+      originPos.z + (Math.random() - 0.5) * (isOneHit ? 5.8 : 2.2)
     );
     scene.add(mesh);
-    burstParticles.push({
-      mesh,
-      isLeaf,
-      start: mesh.position.clone(),
-      target: targetPos,
-      vel: new THREE.Vector3((Math.random() - 0.5) * 4.5, 2.5 + Math.random() * 4.2, (Math.random() - 0.5) * 4.5),
-      age: 0,
-      life: isLeaf ? 1.15 + Math.random() * 0.55 : 0.48 + Math.random() * 0.25,
-    });
+    if (isLeaf) {
+      burstParticles.push({
+        mesh,
+        isLeaf: true,
+        start: mesh.position.clone(),
+        target: null,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 4.8, 2.2 + Math.random() * 4.0, (Math.random() - 0.5) * 4.8),
+        age: 0,
+        life: 1.2 + Math.random() * 0.55,
+      });
+    } else {
+      // Real 3D Rigid-Body Physics Fruit: gravity drop -> sloped terrain bounce -> roll -> magnetic scoop!
+      if (physicsFruits.length >= MAX_PHYSICS_FRUITS) {
+        const old = physicsFruits.shift();
+        scene.remove(old.mesh);
+      }
+      if (!realTpl) mesh.scale.setScalar(1.0 + Math.random() * 0.25);
+      const outAng = Math.random() * Math.PI * 2;
+      const outSpd = (isOneHit ? 2.6 : 1.4) + Math.random() * (isOneHit ? 4.4 : 2.4);
+      physicsFruits.push({
+        mesh,
+        vel: new THREE.Vector3(Math.cos(outAng) * outSpd, 1.8 + Math.random() * 3.8, Math.sin(outAng) * outSpd),
+        spin: new THREE.Vector3((Math.random() - 0.5) * 11, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 11),
+        radius: 0.21,
+        bounces: 0,
+        age: 0,
+        scoopAt: (isOneHit ? 0.95 : 0.58) + Math.random() * 0.55,
+        scooping: false,
+        scoopAge: 0,
+        scoopStart: new THREE.Vector3(),
+        target: targetPos,
+      });
+    }
   }
 }
 
@@ -653,7 +697,7 @@ function harvestFromTree(tree, amount, isOneHit = false) {
 
   const actorPos = inVehicle ? vehicle.pos : player.pos;
   const origin = new THREE.Vector3(tree.x, tree.y + (tree.isGiant ? 6.5 : 4.2), tree.z);
-  spawnHarvestBurst(origin, actorPos, FRUIT_DEFS[tree.type].color, isOneHit ? 36 : Math.min(12, take), isOneHit);
+  spawnHarvestBurst(origin, actorPos, FRUIT_DEFS[tree.type].color, isOneHit ? 36 : Math.min(12, take), isOneHit, tree.type);
 
   if (isOneHit) {
     sfx.playOneHitHarvest();
@@ -1820,6 +1864,67 @@ function tick() {
     }
   }
 
+  // Step Real 3D Rigid-Body Physics Fruits (gravity, sloped terrain normal bounce, friction rolling & magnetic scoop!)
+  for (let i = physicsFruits.length - 1; i >= 0; i--) {
+    const pf = physicsFruits[i];
+    pf.age += dt;
+    if (!pf.scooping) {
+      pf.vel.y -= 15.5 * dt;
+      pf.mesh.position.addScaledVector(pf.vel, dt);
+      pf.mesh.rotation.x += pf.spin.x * dt;
+      pf.mesh.rotation.y += pf.spin.y * dt;
+      pf.mesh.rotation.z += pf.spin.z * dt;
+
+      const x = pf.mesh.position.x, z = pf.mesh.position.z;
+      const gY = getTerrainHeight(x, z) + pf.radius;
+      if (pf.mesh.position.y < gY) {
+        pf.mesh.position.y = gY;
+        // Sample sloped terrain normal so fruits bounce & roll realistically downhill!
+        const hx = getTerrainHeight(x + 0.5, z) - getTerrainHeight(x - 0.5, z);
+        const hz = getTerrainHeight(x, z + 0.5) - getTerrainHeight(x, z - 0.5);
+        const nx = -hx, ny = 1.0, nz = -hz;
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        const ux = nx / nLen, uy = ny / nLen, uz = nz / nLen;
+        const vn = pf.vel.x * ux + pf.vel.y * uy + pf.vel.z * uz;
+        if (vn < 0) {
+          const rest = pf.bounces < 2 ? 0.48 : 0.24;
+          pf.vel.x -= (1 + rest) * vn * ux;
+          pf.vel.y -= (1 + rest) * vn * uy;
+          pf.vel.z -= (1 + rest) * vn * uz;
+          pf.vel.x *= 0.84;
+          pf.vel.z *= 0.84;
+          pf.spin.multiplyScalar(0.72);
+          pf.bounces++;
+        }
+        // Gentle downhill roll acceleration
+        pf.vel.x += ux * 3.8 * dt;
+        pf.vel.z += uz * 3.8 * dt;
+      }
+
+      if (pf.age >= pf.scoopAt) {
+        pf.scooping = true;
+        pf.scoopAge = 0;
+        pf.scoopStart.copy(pf.mesh.position);
+      }
+    } else {
+      pf.scoopAge += dt;
+      const t = pf.scoopAge / 0.36;
+      if (t >= 1) {
+        scene.remove(pf.mesh);
+        physicsFruits.splice(i, 1);
+        continue;
+      }
+      const ease = t * t * (3 - 2 * t);
+      const tgt = inVehicle ? vehicle.pos : player.pos;
+      pf.mesh.position.set(
+        pf.scoopStart.x + (tgt.x - pf.scoopStart.x) * ease,
+        pf.scoopStart.y + (tgt.y + 1.15 - pf.scoopStart.y) * ease + Math.sin(t * Math.PI) * 0.85,
+        pf.scoopStart.z + (tgt.z - pf.scoopStart.z) * ease
+      );
+      pf.mesh.scale.multiplyScalar(1 - dt * 1.45);
+    }
+  }
+
   // Animate Environment (Wind, Water specular ripples, waterfall mist, butterflies, dust, tire tracks, birds, clouds, smoke)
   if (world.animated.windUniforms) world.animated.windUniforms.uTime.value = envTime;
   if (world.animated.waterMat) world.animated.waterMat.uniforms.uTime.value = envTime;
@@ -1973,6 +2078,8 @@ window.__OMF = {
     ownedGear: [...save.ownedGear],
     skills: { ...save.skills },
     oneHitCooldown: +oneHitCooldown.toFixed(1),
+    realAssetsLoaded: realAssets.loadedCount,
+    hasHdrEnv: !!realAssets.hdrEnv,
     worldStats: world.worldStats,
     treeStats: {
       streamedTrees: world.trees.length,

@@ -13,6 +13,7 @@ export function createPostFX(renderer) {
   const bw = Math.max(2, Math.floor(w * 0.5));
   const bh = Math.max(2, Math.floor(h * 0.5));
 
+  const useDepthAO = !!renderer.capabilities.isWebGL2;
   const rtOpts = {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -21,6 +22,13 @@ export function createPostFX(renderer) {
     depthBuffer: true,
     stencilBuffer: false,
   };
+  if (useDepthAO) {
+    const depthTex = new THREE.DepthTexture(w, h);
+    depthTex.type = THREE.UnsignedIntType;
+    depthTex.minFilter = THREE.NearestFilter;
+    depthTex.magFilter = THREE.NearestFilter;
+    rtOpts.depthTexture = depthTex;
+  }
   const bloomOpts = {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -98,11 +106,16 @@ export function createPostFX(renderer) {
     depthWrite: false,
   });
 
-  // Final Composite: Bloom + Radial God Rays + Color Grading LUT / S-Curve + Subtle Vignette
+  // Final Composite: SSAO Crevice Darkening + Bloom + Radial God Rays + Color Grading + Vignette
   const compMat = new THREE.ShaderMaterial({
     uniforms: {
       tDiffuse: { value: null },
       tBloom: { value: null },
+      tDepth: { value: useDepthAO ? sceneRT.depthTexture : null },
+      uAOEnabled: { value: useDepthAO ? 1.0 : 0.0 },
+      uTexel: { value: new THREE.Vector2(1 / w, 1 / h) },
+      uNear: { value: 0.15 },
+      uFar: { value: 3200.0 },
       uBloomStrength: { value: 0.44 },
       uSunScreen: { value: new THREE.Vector2(0.25, 0.72) },
       uSunVis: { value: 0.7 },
@@ -113,6 +126,11 @@ export function createPostFX(renderer) {
     fragmentShader: `
       uniform sampler2D tDiffuse;
       uniform sampler2D tBloom;
+      uniform sampler2D tDepth;
+      uniform float uAOEnabled;
+      uniform vec2 uTexel;
+      uniform float uNear;
+      uniform float uFar;
       uniform float uBloomStrength;
       uniform vec2 uSunScreen;
       uniform float uSunVis;
@@ -120,9 +138,43 @@ export function createPostFX(renderer) {
       uniform float uWarmth;
       varying vec2 vUv;
 
+      float linDepth(float z) {
+        float ndc = z * 2.0 - 1.0;
+        return (2.0 * uNear * uFar) / max(0.0001, (uFar + uNear - ndc * (uFar - uNear)));
+      }
+
       void main() {
         vec3 base = texture2D(tDiffuse, vUv).rgb;
         vec3 bloom = texture2D(tBloom, vUv).rgb;
+
+        // Lightweight Unity-URP-style Depth-based SSAO contact crevice darkening
+        float aoFactor = 1.0;
+        if (uAOEnabled > 0.5) {
+          float dC = linDepth(texture2D(tDepth, vUv).r);
+          if (dC < 110.0) {
+            float radPx = clamp(24.0 / max(dC, 3.0), 1.6, 5.5);
+            vec2 off = uTexel * radPx;
+            float occ = 0.0;
+            vec2 dirs[8];
+            dirs[0] = vec2( 1.0,  0.0);
+            dirs[1] = vec2(-1.0,  0.0);
+            dirs[2] = vec2( 0.0,  1.0);
+            dirs[3] = vec2( 0.0, -1.0);
+            dirs[4] = vec2( 0.707,  0.707);
+            dirs[5] = vec2(-0.707,  0.707);
+            dirs[6] = vec2( 0.707, -0.707);
+            dirs[7] = vec2(-0.707, -0.707);
+            for (int i = 0; i < 8; i++) {
+              float dN = linDepth(texture2D(tDepth, clamp(vUv + dirs[i] * off, 0.0, 1.0)).r);
+              float diff = dC - dN;
+              float rangeCheck = smoothstep(2.4, 0.12, abs(diff));
+              occ += smoothstep(0.04, 0.45, diff) * rangeCheck;
+            }
+            float distFade = 1.0 - smoothstep(45.0, 110.0, dC);
+            aoFactor = 1.0 - (occ / 8.0) * 0.42 * distFade;
+          }
+        }
+        base *= aoFactor;
 
         // Lightweight volumetric radial sun shafts (God Rays)
         vec3 rays = vec3(0.0);
@@ -181,9 +233,14 @@ export function createPostFX(renderer) {
     sceneRT.setSize(nw, nh);
     brightRT.setSize(nbw, nbh);
     blurRT.setSize(nbw, nbh);
+    compMat.uniforms.uTexel.value.set(1 / nw, 1 / nh);
+    if (useDepthAO) compMat.uniforms.tDepth.value = sceneRT.depthTexture;
   }
 
   function render(scene, camera, sunDir, moodParams = {}) {
+    compMat.uniforms.uNear.value = camera.near;
+    compMat.uniforms.uFar.value = camera.far;
+
     // Update screen-space sun position for God Rays
     sunWorldTmp.copy(camera.position).addScaledVector(sunDir, 360);
     sunNdcTmp.copy(sunWorldTmp).project(camera);
@@ -238,6 +295,7 @@ export function createPostFX(renderer) {
     // Pass 4: Final composite to screen
     compMat.uniforms.tDiffuse.value = sceneRT.texture;
     compMat.uniforms.tBloom.value = brightRT.texture;
+    if (useDepthAO) compMat.uniforms.tDepth.value = sceneRT.depthTexture;
     quadMesh.material = compMat;
     renderer.setRenderTarget(null);
     renderer.render(quadScene, quadCam);
