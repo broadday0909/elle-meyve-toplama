@@ -171,7 +171,7 @@ export function createPostFX(renderer) {
               occ += smoothstep(0.04, 0.45, diff) * rangeCheck;
             }
             float distFade = 1.0 - smoothstep(45.0, 110.0, dC);
-            aoFactor = 1.0 - (occ / 8.0) * 0.42 * distFade;
+            aoFactor = 1.0 - (occ / 8.0) * 0.30 * distFade;
           }
         }
         base *= aoFactor;
@@ -192,26 +192,28 @@ export function createPostFX(renderer) {
           }
           float distSun = length(vUv - uSunScreen);
           float falloff = smoothstep(1.15, 0.05, distSun);
-          rays = uRayColor * (acc / 12.0) * uSunVis * falloff * 0.52;
+          rays = uRayColor * (acc / 12.0) * uSunVis * falloff * 0.42;
         }
 
-        vec3 col = base + bloom * uBloomStrength + rays;
+        // Combine in LINEAR space, apply ACES Filmic exposure + tone map, then encode Linear -> sRGB!
+        vec3 col = (base + bloom * uBloomStrength + rays) * 1.08;
+        // ACES Filmic approximation (crisp sunlit highlights, rich deep shadows!)
+        col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+        col = clamp(col, 0.0, 1.0);
+        col = pow(col, vec3(1.0 / 2.2));
 
-        // Cinematic color grading: warm golden highlights, subtly cooler deep shadows
+        // Cinematic color grading in sRGB: warm golden highlights, subtly cool clean shadows
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        vec3 shadowTint = vec3(-0.018, 0.002, 0.028);
-        vec3 highTint = vec3(uWarmth, uWarmth * 0.42, -uWarmth * 0.35);
-        col += mix(shadowTint, highTint, smoothstep(0.15, 0.82, lum));
+        vec3 shadowTint = vec3(-0.012, 0.002, 0.02);
+        vec3 highTint = vec3(uWarmth * 0.65, uWarmth * 0.28, -uWarmth * 0.22);
+        col += mix(shadowTint, highTint, smoothstep(0.18, 0.84, lum));
 
-        // Subtle S-curve contrast & crisp saturation boost
-        col = mix(col, col * col * (3.0 - 2.0 * col), 0.24);
+        // Gentle saturation lift & light corner vignette
         float lum2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        col = mix(vec3(lum2), col, 1.09);
-
-        // Optical subtle corner vignette
+        col = mix(vec3(lum2), col, 1.08);
         vec2 q = vUv - 0.5;
-        float vig = 1.0 - smoothstep(0.38, 0.92, dot(q, q) * 1.9);
-        col *= mix(0.86, 1.0, vig);
+        float vig = 1.0 - smoothstep(0.42, 0.95, dot(q, q) * 1.75);
+        col *= mix(0.92, 1.0, vig);
 
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
       }

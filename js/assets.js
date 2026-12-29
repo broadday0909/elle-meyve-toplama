@@ -171,14 +171,14 @@ export function loadRealAssets({ renderer, scene, world, onReady }) {
   // 1. Start loading real scanned PBR textures onto world surfaces immediately
   const m = world.materials;
   if (m) {
-    swapPBR(m.terrainMat, 'grass', { rx: 1, ry: 1, normalScale: 0.65, roughness: 0.92, tint: 0xd9dcc8 });
-    swapPBR(m.plazaMat, 'cobble', { normalScale: 0.95, roughness: 0.86, tint: 0xe6ddd0 });
-    swapPBR(m.barkMat, 'bark', { normalScale: 1.0, roughness: 0.95, tint: 0xd4c7ba });
-    swapPBR(m.stoneMat, 'stone', { normalScale: 0.95, roughness: 0.88, tint: 0xe2dcd2 });
-    swapPBR(m.roofMat, 'roof', { normalScale: 0.9, roughness: 0.78, tint: 0xe8d8cc });
-    swapPBR(m.slateRoofMat, 'slate', { normalScale: 0.85, roughness: 0.68, tint: 0xd4dde4 });
-    swapPBR(m.woodMat, 'wood', { normalScale: 0.75, roughness: 0.82, tint: 0xd8c8b2 });
-    swapPBR(m.darkWoodMat, 'wood', { normalScale: 0.75, roughness: 0.86, tint: 0x8f745c });
+    swapPBR(m.terrainMat, 'grass', { rx: 1, ry: 1, normalScale: 0.65, roughness: 0.92, tint: 0xf0f2e6 });
+    swapPBR(m.plazaMat, 'cobble', { normalScale: 0.95, roughness: 0.84, tint: 0xf4eee6 });
+    swapPBR(m.barkMat, 'bark', { normalScale: 1.0, roughness: 0.94, tint: 0xebe0d6 });
+    swapPBR(m.stoneMat, 'stone', { normalScale: 0.95, roughness: 0.86, tint: 0xf2ede4 });
+    swapPBR(m.roofMat, 'roof', { normalScale: 0.9, roughness: 0.78, tint: 0xf4e8de });
+    swapPBR(m.slateRoofMat, 'slate', { normalScale: 0.85, roughness: 0.68, tint: 0xe6eef4 });
+    swapPBR(m.woodMat, 'wood', { normalScale: 0.75, roughness: 0.82, tint: 0xeadbcc });
+    swapPBR(m.darkWoodMat, 'wood', { normalScale: 0.75, roughness: 0.86, tint: 0xa68970 });
   }
 
   // 2. Load real sunset HDRI + 9 photogrammetry CC0 3D models in parallel!
@@ -200,7 +200,6 @@ export function loadRealAssets({ renderer, scene, world, onReady }) {
     registry.fruitTemplates.pear = extractHeroFruit('food_pears_asian_01', 0.44);
 
     // Populate village courtyard, Market, Workshop, cottages & orchard entries with real scanned props!
-    // Market crates & stacked photogrammetry fruits
     const mkX = MARKET_POS.x, mkZ = MARKET_POS.z;
     place('wooden_crate_02', mkX + 3.2, mkZ + 2.8, { yaw: 0.35, scale: 1.05 });
     place('wooden_crate_02', mkX + 3.3, mkZ + 2.75, { yOffset: 0.56, yaw: 0.6, scale: 0.95 });
@@ -208,10 +207,9 @@ export function loadRealAssets({ renderer, scene, world, onReady }) {
     place('barrel_03', mkX - 2.6, mkZ + 3.0, { yaw: 1.7, scale: 0.92 });
     place('wicker_basket_01', mkX + 2.0, mkZ + 3.4, { yaw: 0.4, scale: 1.1 });
     place('wicker_basket_01', mkX + 1.0, mkZ + 3.6, { yaw: 2.1, scale: 0.95 });
-    // Real scanned apples & pears spilling beautifully near the Market counter!
-    for (let i = 0; i < 6; i++) {
-      place('food_apple_01', mkX + 1.9 + (Math.random() - 0.5) * 0.25, mkZ + 3.4 + (Math.random() - 0.5) * 0.25, { yOffset: 0.3, yaw: i * 1.1, scale: 0.58 });
-      place('food_pears_asian_01', mkX + 1.0 + (Math.random() - 0.5) * 0.25, mkZ + 3.6 + (Math.random() - 0.5) * 0.25, { yOffset: 0.28, yaw: i * 0.9, scale: 0.58 });
+    for (let i = 0; i < 2; i++) {
+      place('food_apple_01', mkX + 1.9 + (i - 0.5) * 0.22, mkZ + 3.4 + (i - 0.5) * 0.16, { yOffset: 0.3, yaw: i * 1.4, scale: 0.62, castShadow: false });
+      place('food_pears_asian_01', mkX + 1.0 + (i - 0.5) * 0.22, mkZ + 3.6 + (i - 0.5) * 0.16, { yOffset: 0.28, yaw: i * 1.1, scale: 0.62, castShadow: false });
     }
 
     // Workshop barrels, crates & iron-hooped wooden buckets
@@ -236,7 +234,7 @@ export function loadRealAssets({ renderer, scene, world, onReady }) {
     // Cottage entry baskets & barrels
     [[-14.6, 18.2], [14.6, 18.2]].forEach(([cx, cz], idx) => {
       place('barrel_03', cx, cz, { yaw: idx * 1.4 });
-      place('wicker_basket_01', cx + (idx === 0 ? 1.1 : -1.1), cz - 0.6, { yaw: idx * 2.2 });
+      place('wicker_basket_01', cx + (idx === 0 ? 1.1 : -1.1), cz - 0.6, { yaw: idx * 2.2, castShadow: false });
     });
 
     // Botanical shrubs & woodland ferns framing all 3 orchard gates (29m!) and lakeside shore
@@ -252,13 +250,12 @@ export function loadRealAssets({ renderer, scene, world, onReady }) {
     });
 
     // Lush lakeside ferns near pier
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      if (Math.abs(a + Math.PI / 2) < 0.25) continue;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.35;
       const rx = POND_POS.x + Math.cos(a) * (POND_POS.r + 1.8);
       const rz = POND_POS.z + Math.sin(a) * (POND_POS.r + 1.8);
       const fy = Math.max(WATER_LEVEL + 0.05, getTerrainHeight(rx, rz));
-      const f = place('fern_02', rx, rz, { yaw: a, scale: 1.25 + (i % 3) * 0.25, castShadow: false });
+      const f = place('fern_02', rx, rz, { yaw: a, scale: 1.3 + (i % 2) * 0.25, castShadow: false });
       if (f) f.position.y = fy;
     }
 

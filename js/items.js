@@ -133,8 +133,8 @@ export function buildGearMesh(gearId, isFirstPerson = false, realModels = null) 
   if (gearId === 'kova') {
     if (realModels && realModels.wooden_bucket_01) {
       const m = realModels.wooden_bucket_01.clone(true);
-      m.scale.setScalar(isFirstPerson ? 0.92 : 0.98);
-      m.position.y = -0.2;
+      m.scale.setScalar(isFirstPerson ? 0.70 : 0.98);
+      m.position.y = isFirstPerson ? -0.24 : -0.2;
       m.traverse((n) => { if (n.isMesh && isFirstPerson) n.castShadow = false; });
       root.add(m);
       fruitMount.position.y = 0.14;
@@ -202,8 +202,8 @@ export function buildGearMesh(gearId, isFirstPerson = false, realModels = null) 
   } else {
     if (realModels && realModels.wicker_basket_01) {
       const m = realModels.wicker_basket_01.clone(true);
-      m.scale.setScalar(isFirstPerson ? 0.92 : 0.98);
-      m.position.y = -0.18;
+      m.scale.setScalar(isFirstPerson ? 0.54 : 0.98);
+      m.position.y = isFirstPerson ? -0.28 : -0.18;
       m.traverse((n) => { if (n.isMesh && isFirstPerson) n.castShadow = false; });
       root.add(m);
       fruitMount.position.y = 0.08;

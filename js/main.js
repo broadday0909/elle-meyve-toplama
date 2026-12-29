@@ -151,7 +151,7 @@ const MOODS = [
   {
     name: 'Keskin Gün Batımı',
     top: 0x1a2c4f, mid: 0x9c5c4a, hor: 0xf6b36e, sun: 0xffe0aa,
-    fog: 0xc99272, fogD: 0.00095, sunCol: 0xffb86c, sunI: 2.55, hemiSky: 0xffdab5, hemiGnd: 0x6b5a46, hemiI: 1.32,
+    fog: 0xd99e76, fogD: 0.00085, sunCol: 0xffc67c, sunI: 2.65, hemiSky: 0xffe0bc, hemiGnd: 0x73614a, hemiI: 1.48,
     sunPos: [-95, 28, -70], dusk: true,
   },
   {
@@ -315,6 +315,7 @@ const world = buildWorld(scene);
 const postFX = createPostFX(renderer);
 
 // Lightweight Procedural IBL Environment Map (PMREMGenerator — real sky/sun reflections on paint, chrome, glass, metal!)
+let realAssets = null;
 const pmrem = new THREE.PMREMGenerator(renderer);
 let envRT = null;
 function updateIBL(m) {
@@ -338,7 +339,7 @@ function updateIBL(m) {
   const nextRT = pmrem.fromScene(iblScene, 0.04);
   if (envRT) envRT.dispose();
   envRT = nextRT;
-  scene.environment = (typeof realAssets !== 'undefined' && realAssets && realAssets.hdrEnv && MOODS[moodIdx].dusk) ? realAssets.hdrEnv : envRT.texture;
+  scene.environment = (realAssets && realAssets.hdrEnv && MOODS[moodIdx].dusk) ? realAssets.hdrEnv : envRT.texture;
 }
 
 // Vehicle & Sprint Dust Plumes + Fading Tire Track Decals
@@ -389,7 +390,7 @@ fpHand.position.set(0.36, -0.28, -0.52);
 camera.add(fpHand);
 
 const fpGearHolder = new THREE.Group();
-fpGearHolder.position.set(-0.34, -0.32, -0.56);
+fpGearHolder.position.set(-0.22, -0.35, -0.62);
 camera.add(fpGearHolder);
 
 let fpGearObj = null;
@@ -399,7 +400,7 @@ function rebuildHeldGear() {
   if (fpGearObj) fpGearHolder.remove(fpGearObj.root);
   if (tpGearObj) character.gearMount.remove(tpGearObj.root);
   const id = save.equippedGear === 'tasima_arabasi' ? 'el_arabasi' : save.equippedGear;
-  const rm = (typeof realAssets !== 'undefined' && realAssets) ? realAssets.models : null;
+  const rm = realAssets ? realAssets.models : null;
   fpGearObj = buildGearMesh(id, true, rm);
   tpGearObj = buildGearMesh(id, false, rm);
   tpGearObj.root.scale.setScalar(0.76);
@@ -454,7 +455,7 @@ const leafMatP = new THREE.MeshStandardMaterial({ color: 0x4b6a2f, side: THREE.D
 const fruitGeoP = new THREE.SphereGeometry(0.18, 8, 6);
 
 // Load real Poly Haven CC0 Sunset HDRI, 7 PBR texture sets & 9 photogrammetry 3D models!
-const realAssets = loadRealAssets({
+realAssets = loadRealAssets({
   renderer,
   scene,
   world,
@@ -1738,9 +1739,9 @@ function tick() {
         );
         fpHand.rotation.x = player.pickAnim * 0.42;
         fpGearHolder.position.set(
-          -0.34 - Math.cos(gPh) * bobAmp * 0.6,
-          -0.32 + Math.abs(Math.sin(gPh)) * bobAmp * 0.85,
-          -0.56
+          -0.22 - Math.cos(gPh) * bobAmp * 0.6,
+          -0.35 + Math.abs(Math.sin(gPh)) * bobAmp * 0.85,
+          -0.62
         );
         // Subtle golden glint on wristwatch when 200s One-Hit skill is unlocked & ready
         if (fpHand.userData.readyHalo) {
@@ -1810,10 +1811,12 @@ function tick() {
     }
   } else {
     // Cinematic slow gentle orbit on start overlay so sunset estate looks breathtaking right away!
+    fpHand.visible = false;
+    fpGearHolder.visible = false;
     if (gameState === 'start') {
       const a = envTime * 0.09;
-      camera.position.set(Math.sin(a) * 26, 9.5, 18 + Math.cos(a) * 14);
-      camera.lookAt(-12, 2.8, -14);
+      camera.position.set(Math.sin(a) * 22, 8.2, 16 + Math.cos(a) * 10);
+      camera.lookAt(0, 3.0, -24);
     }
   }
 
@@ -2053,8 +2056,8 @@ function tick() {
 
   if (settings.highGfx) {
     postFX.render(scene, camera, sunDirVec, {
-      bloomStrength: MOODS[moodIdx].dusk ? 0.46 : 0.28,
-      rayStrength: MOODS[moodIdx].dusk ? 0.88 : 0.55,
+      bloomStrength: MOODS[moodIdx].dusk ? 0.28 : 0.20,
+      rayStrength: MOODS[moodIdx].dusk ? 0.72 : 0.45,
       warmth: moodIdx === 0 ? 0.068 : moodIdx === 1 ? 0.048 : moodIdx === 2 ? 0.015 : -0.025,
       rayColor: MOODS[moodIdx].sunCol,
     });
