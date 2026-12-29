@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#2f6e28" />
   <meta name="screen-orientation" content="landscape" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%8E%3C/text%3E%3C/svg%3E" />
-  <title>Altın Bahçe 3D — Meyve Hasadı</title>
+  <title>Altın Bahçe 3D — Dev Açık Dünya Hasadı</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -33,6 +33,7 @@
             <span id="hud-load">0/8</span>
           </div>
           <div class="chip zone" id="zone-badge">🏡 Köy Meydanı</div>
+          <div class="chip combo hidden" id="combo-pill">🔥 <span id="combo-text">x1.5</span></div>
         </div>
 
         <div id="stage-box">
@@ -41,16 +42,19 @@
             <span id="stage-count">0 / 12</span>
           </div>
           <div class="stage-bar"><div id="stage-fill"></div></div>
-          <div class="stage-sub" id="stage-sub">Sonraki: 🍐 Armut Bahçesi kilidi açılır</div>
+          <div class="stage-sub" id="stage-sub">Sonraki: 🍐 Armut Bahçesi açılır</div>
+          <div class="side-quest" id="side-quest">🎯 Ekstra: <span id="sq-text">5 Altın Meyve</span> (<b id="sq-prog">0/5</b>) <span class="sq-r" id="sq-rew">+120 🪙</span></div>
         </div>
       </div>
 
       <div class="hud-right">
-        <div class="minimap-wrap">
+        <div class="minimap-wrap" id="minimap-btn" title="Harita & Hızlı Seyahat (T)">
           <canvas id="minimap" width="128" height="128"></canvas>
           <div class="minimap-compass">K</div>
         </div>
         <div class="mini-actions">
+          <button id="btn-map" class="mini-btn blue" title="Harita & Işınlanma (T)">🗺️</button>
+          <button id="btn-mood" class="mini-btn" title="Zaman / Atmosfer (L)">☀️</button>
           <button id="btn-market" class="mini-btn amber" title="Köy Pazarı — Sat (M)">🏪</button>
           <button id="btn-workshop" class="mini-btn teal" title="Geliştirme Kulübesi (U)">🔨</button>
           <button id="btn-cam" class="mini-btn" title="Kamera 1./3. Şahıs (V)">📷</button>
@@ -89,16 +93,16 @@
 
     <!-- PC İpucu -->
     <div id="pc-hint" class="hidden">
-      <b>WASD</b> Yürü • <b>Shift</b> Koş • <b>Boşluk</b> Zıpla • <b>Tık / E</b> Topla • <b>1-4</b> Envanter • <b>M</b> Pazar • <b>U</b> Kulübe • <b>V</b> Kamera
+      <b>WASD</b> Yürü • <b>Shift</b> Koş • <b>Tık/E</b> Topla • <b>1-4</b> Envanter • <b>T</b> Harita • <b>M</b> Pazar • <b>U</b> Kulübe • <b>L</b> Atmosfer • <b>V</b> Kamera
     </div>
 
     <!-- Başlangıç Ekranı -->
     <div id="start-overlay" class="overlay">
       <div class="modal-card start-card">
-        <div class="badge-top">GENİŞ YATAY 3D DÜNYA • 520×520m</div>
+        <div class="badge-top">10× BÜYÜTÜLMÜŞ TARLALAR • 1040×1040m</div>
         <h1>🌳 Altın Bahçe 3D</h1>
         <p class="subtitle">
-          Üç ayrı meyve bahçesinde sırayla hasat yap: önce <b>Elma</b>, sonra <b>Armut</b>, en son <b>Portakal</b>! Kazandığın altınla Geliştirme Kulübesinden kademeli ekipman al.
+          Üç dev bahçede (toplam <b>540 ağaç &amp; 2.160+ meyve</b>!) sırayla hasat yap. Nadir <b>🌟 Altın Meyveler</b>i bul, hızlı seyahat taşlarıyla ışınlan ve Geliştirme Kulübesinden ekipman &amp; yeteneklerini yükselt!
         </p>
         <div class="flow-pills">
           <span class="p-apple">1. 🍎 Elma Bahçesi</span>
@@ -109,8 +113,8 @@
         </div>
         <button id="btn-play" class="primary-btn">▶ Oyuna Başla</button>
         <div class="controls-summary">
-          <div><b>📱 Telefon:</b> Yatay tut • Sol joystick yürü • Sağ ekran bak • <b>✋</b> veya meyveye dokun</div>
-          <div><b>💻 PC:</b> <b>WASD</b> yürü • <b>Fare</b> bak • <b>Sol Tık / E</b> topla • <b>1-4</b> envanter</div>
+          <div><b>📱 Telefon:</b> Yatay tut • Mini haritaya dokun → Işınlan • <b>✋</b> veya meyveye dokun</div>
+          <div><b>💻 PC:</b> <b>WASD</b> yürü • <b>T</b> Harita/Işınlan • <b>U</b> Kulübe • <b>M</b> Pazar • <b>L</b> Atmosfer</div>
         </div>
       </div>
     </div>
@@ -123,6 +127,8 @@
           <div><span>🍎 Toplanan Elma</span><b id="stat-apple">0</b></div>
           <div><span>🍐 Toplanan Armut</span><b id="stat-pear">0</b></div>
           <div><span>🍊 Toplanan Portakal</span><b id="stat-orange">0</b></div>
+          <div><span>🌟 Altın Meyve</span><b id="stat-golden">0</b></div>
+          <div><span>🔥 En İyi Kombo</span><b id="stat-combo">x1</b></div>
           <div><span>🪙 Toplam Kazanç</span><b id="stat-earned">0</b></div>
         </div>
         <div class="modal-btns">
@@ -133,19 +139,17 @@
       </div>
     </div>
 
-    <!-- Pazar Standı Modalı (Meyve Satış) -->
+    <!-- Pazar Standı / Bahçe Ambarı Satış Modalı -->
     <div id="market-overlay" class="overlay hidden">
       <div class="modal-card shop-card">
         <div class="shop-header">
           <div>
-            <h2>🏪 Köy Pazarı — Meyve Satışı</h2>
+            <h2 id="market-title">🏪 Köy Pazarı (+%15 Bonus!)</h2>
             <p class="shop-sub">Altınların: <b id="market-gold">0</b> 🪙</p>
           </div>
           <button id="btn-market-close" class="close-x" aria-label="Kapat">✕</button>
         </div>
-
         <div class="sell-list" id="sell-list"></div>
-
         <div id="sell-panel">
           <div>
             <div class="sell-title">Toplam Yük: <span id="sell-count">0</span> meyve</div>
@@ -156,17 +160,39 @@
       </div>
     </div>
 
-    <!-- Geliştirme Kulübesi Modalı (Kademeli 4 Eşya) -->
+    <!-- Geliştirme Kulübesi (2 Sekmeli: Eşyalar & Yetenekler) -->
     <div id="workshop-overlay" class="overlay hidden">
       <div class="modal-card shop-card workshop-theme">
         <div class="shop-header">
           <div>
             <h2>🔨 Geliştirme Kulübesi</h2>
-            <p class="shop-sub">Altınların: <b id="workshop-gold">0</b> 🪙 • Sıralı Ekipman Satın Al</p>
+            <p class="shop-sub">Altınların: <b id="workshop-gold">0</b> 🪙</p>
           </div>
           <button id="btn-workshop-close" class="close-x" aria-label="Kapat">✕</button>
         </div>
+        <div class="ws-tabs">
+          <button class="ws-tab active" data-tab="gear">🎒 Ekipmanlar (Sıralı)</button>
+          <button class="ws-tab" data-tab="skills">⚡ Yetenekler</button>
+        </div>
         <div class="gear-grid" id="gear-list"></div>
+        <div class="gear-grid hidden" id="skills-list"></div>
+      </div>
+    </div>
+
+    <!-- Hızlı Seyahat Haritası Modalı -->
+    <div id="map-overlay" class="overlay hidden">
+      <div class="modal-card shop-card map-theme">
+        <div class="shop-header">
+          <div>
+            <h2>🗺️ Vadi Haritası &amp; Hızlı Seyahat</h2>
+            <p class="shop-sub">Açık bir bölgeye dokunarak anında ışınlan!</p>
+          </div>
+          <button id="btn-map-close" class="close-x" aria-label="Kapat">✕</button>
+        </div>
+        <div class="big-map-wrap">
+          <canvas id="big-map" width="320" height="320"></canvas>
+        </div>
+        <div class="travel-grid" id="travel-list"></div>
       </div>
     </div>
   </div>

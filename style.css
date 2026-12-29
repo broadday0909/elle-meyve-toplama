@@ -744,3 +744,116 @@ html, body {
   .sell-list { grid-template-columns: 1fr; }
   #pc-hint { display: none !important; }
 }
+
+/* ---------- v4 Additions: Combo, Side Quest, Workshop Tabs, Map Travel ---------- */
+.chip.combo {
+  background: linear-gradient(135deg, #ea580c, #f59e0b);
+  border-color: #fef08a;
+  color: #fff;
+  animation: pulse 0.7s infinite alternate;
+}
+
+.side-quest {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 10.5px;
+  color: #e2e8f0;
+  font-weight: 700;
+}
+.side-quest .sq-r {
+  color: #fde047;
+  margin-left: 4px;
+}
+
+.mini-btn.blue {
+  background: rgba(2, 132, 199, 0.88);
+  border-color: rgba(125, 211, 252, 0.72);
+}
+
+.minimap-wrap {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.ws-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ws-tab {
+  flex: 1;
+  appearance: none;
+  border: 2px solid rgba(13, 148, 136, 0.25);
+  background: #f0fdfa;
+  color: #0f766e;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.ws-tab.active {
+  background: linear-gradient(180deg, #14b8a6, #0d9488);
+  color: #fff;
+  border-color: #0f766e;
+}
+
+.map-theme { border-color: #38bdf8; max-width: 580px; }
+.map-theme .shop-header h2 { color: #0369a1; }
+.big-map-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+#big-map {
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 3px solid #0284c7;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+  background: #35632a;
+}
+
+.travel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.travel-btn {
+  appearance: none;
+  border: 2px solid #bae6fd;
+  background: #f0f9ff;
+  color: #0c4a6e;
+  border-radius: 12px;
+  padding: 8px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.travel-btn:hover:not(:disabled) {
+  background: #e0f2fe;
+}
+.travel-btn:disabled {
+  background: #e7e5e4;
+  border-color: #d6d3d1;
+  color: #78716c;
+  cursor: not-allowed;
+}
+
+#interact-prompt.barn {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.94), rgba(185, 28, 28, 0.94));
+}
+
+@media (max-width: 600px) {
+  .travel-grid { grid-template-columns: repeat(2, 1fr); }
+  #big-map { width: 200px; height: 200px; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #big-map { width: 150px; height: 150px; }
+  .travel-grid { grid-template-columns: repeat(5, 1fr); }
+}

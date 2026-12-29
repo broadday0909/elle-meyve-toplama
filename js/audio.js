@@ -91,11 +91,30 @@ export class SoundFX {
     osc.stop(now + dur + 0.02);
   }
 
-  playPick() {
+  playPick(combo = 1, isGolden = false) {
     this.unlock();
-    const base = 360 + Math.random() * 120;
+    if (isGolden) {
+      this._tone(587, 0.14, 'triangle', 0.14, 784, 0);
+      this._tone(784, 0.18, 'triangle', 0.14, 1174, 0.07);
+      this._tone(1174, 0.3, 'sine', 0.15, 1568, 0.14);
+      return;
+    }
+    const base = 360 + Math.min(combo, 12) * 32 + Math.random() * 40;
     this._tone(base, 0.09, 'sine', 0.13, base * 1.62);
     this._tone(base * 1.48, 0.06, 'triangle', 0.055, base * 2.05, 0.028);
+  }
+
+  playTeleport() {
+    this.unlock();
+    this._tone(260, 0.25, 'sine', 0.11, 780, 0);
+    this._tone(520, 0.28, 'triangle', 0.08, 1040, 0.06);
+  }
+
+  playQuest() {
+    this.unlock();
+    [523, 659, 784, 1046].forEach((f, i) => {
+      this._tone(f, 0.2, 'triangle', 0.11, null, i * 0.075);
+    });
   }
 
   playSell() {
