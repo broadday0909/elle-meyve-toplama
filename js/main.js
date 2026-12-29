@@ -141,12 +141,12 @@ function getMagnetRange() {
   return getActiveGearDef()?.magnet || 0;
 }
 
-// ---------- Moods (Time of Day / Atmosphere) ----------
+// ---------- Moods (Time of Day / Atmosphere — Harmonized Painterly Palettes) ----------
 const MOODS = [
-  { name: 'Öğle', ico: '☀️', top: 0x2269ba, mid: 0x7ac5f0, hor: 0xfcecd2, fog: 0xe6f0e4, fogD: 0.0022, sun: 0xfff1c9, sunI: 1.82, hemiI: 1.05, dusk: false },
-  { name: 'Sabah', ico: '🌤️', top: 0x3b82c4, mid: 0xa6d8f5, hor: 0xffe8c8, fog: 0xf4eee0, fogD: 0.0026, sun: 0xffe6b3, sunI: 1.65, hemiI: 1.0, dusk: false },
-  { name: 'Gün Batımı', ico: '🌅', top: 0x3b2f6e, mid: 0xd97757, hor: 0xffc371, fog: 0xf2b58e, fogD: 0.0028, sun: 0xffa652, sunI: 1.55, hemiI: 0.72, dusk: true },
-  { name: 'Alacakaranlık', ico: '🌙', top: 0x0f172a, mid: 0x1e3a5f, hor: 0x475569, fog: 0x1f2e42, fogD: 0.0032, sun: 0x93c5fd, sunI: 0.85, hemiI: 0.42, dusk: true },
+  { name: 'Öğle', ico: '☀️', top: 0x1f64b5, mid: 0x7ac3ed, hor: 0xf7ead6, fog: 0xe6ece2, fogD: 0.0019, sun: 0xfff3cf, sunI: 1.85, hemiI: 1.05, dusk: false },
+  { name: 'Sabah', ico: '🌤️', top: 0x3b7ec2, mid: 0xa2d6f4, hor: 0xfdebd2, fog: 0xf0e9dc, fogD: 0.0022, sun: 0xffe4b0, sunI: 1.7, hemiI: 1.0, dusk: false },
+  { name: 'Gün Batımı', ico: '🌅', top: 0x2e4172, mid: 0xd48b6e, hor: 0xffd5a2, fog: 0xebbfa0, fogD: 0.0024, sun: 0xffba75, sunI: 1.65, hemiI: 0.78, dusk: true },
+  { name: 'Alacakaranlık', ico: '🌙', top: 0x0f1c38, mid: 0x25426b, hor: 0x5c728a, fog: 0x2e3f54, fogD: 0.0028, sun: 0x9ec5fe, sunI: 0.92, hemiI: 0.5, dusk: true },
 ];
 let moodIdx = 0;
 
@@ -240,7 +240,7 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff1c9, 1.82);
 sunLight.position.set(78, 88, 56);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(isTouchDevice ? 1536 : 2048, isTouchDevice ? 1536 : 2048);
+sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 10;
 sunLight.shadow.camera.far = 280;
 const sd = 88;
@@ -273,7 +273,9 @@ function applyMood(idx) {
   u.topColor.value.setHex(m.top);
   u.midColor.value.setHex(m.mid);
   u.horizonColor.value.setHex(m.hor);
-  // Warm brighter lantern globes during sunset/dusk!
+  if (world.waterUniforms) {
+    world.waterUniforms.uSunColor.value.setHex(m.sun);
+  }
   world.lampGlobes.forEach((mat) => mat.color.setHex(m.dusk ? 0xffd166 : 0xfff3b0));
   showToast(`${m.ico} Atmosfer: ${m.name}`);
 }
@@ -1265,10 +1267,9 @@ function updateAmbient(dt, elapsed) {
   world.water.position.y = WATER_LEVEL + Math.sin(elapsed * 1.4) * 0.04;
   world.rowboat.position.y = WATER_LEVEL + 0.15 + Math.sin(elapsed * 1.6) * 0.06;
   world.rowboat.rotation.z = Math.sin(elapsed * 1.1) * 0.04;
-  if (world.waterTex) {
-    world.waterTex.offset.x = (elapsed * 0.025) % 1;
-    world.waterTex.offset.y = (elapsed * 0.015) % 1;
-  }
+  if (world.skyDome?.material?.uniforms?.uTime) world.skyDome.material.uniforms.uTime.value = elapsed;
+  if (world.waterUniforms) world.waterUniforms.uTime.value = elapsed;
+  if (world.grassUniforms) world.grassUniforms.uTime.value = elapsed;
 
   world.birds.forEach((bird) => {
     const a = elapsed * bird.speed + bird.phase;
