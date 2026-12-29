@@ -201,10 +201,22 @@ const btnSprint = document.getElementById('btn-sprint');
 const sprintArc = document.getElementById('sprint-arc');
 
 const startOverlay = document.getElementById('start-overlay');
+const settingsOverlay = document.getElementById('settings-overlay');
 const workshopOverlay = document.getElementById('workshop-overlay');
 const pauseOverlay = document.getElementById('pause-overlay');
 
+const menuProgress = document.getElementById('menu-progress');
 const btnPlay = document.getElementById('btn-play');
+const btnSettings = document.getElementById('btn-settings');
+const btnSettingsClose = document.getElementById('btn-settings-close');
+const btnSettingsBack = document.getElementById('btn-settings-back');
+const setSound = document.getElementById('set-sound');
+const setMood = document.getElementById('set-mood');
+const setCam = document.getElementById('set-cam');
+const setGfx = document.getElementById('set-gfx');
+const setSens = document.getElementById('set-sens');
+const setSensVal = document.getElementById('set-sens-val');
+
 const wsClose = document.getElementById('ws-close');
 const wsCam = document.getElementById('ws-cam');
 const wsMood = document.getElementById('ws-mood');
@@ -219,12 +231,27 @@ const gearList = document.getElementById('gear-list');
 const skillsList = document.getElementById('skills-list');
 
 const btnResume = document.getElementById('btn-resume');
-const btnCamPause = document.getElementById('btn-cam-pause');
+const btnPauseSettings = document.getElementById('btn-pause-settings');
 const btnHome = document.getElementById('btn-home');
+const btnMainMenu = document.getElementById('btn-main-menu');
 const btnReset = document.getElementById('btn-reset');
+
+const SETTINGS_KEY = 'omf_settings_v1';
+const settings = (() => {
+  const def = { sound: true, highGfx: true, sensitivity: 1.0 };
+  try {
+    return { ...def, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')) };
+  } catch {
+    return def;
+  }
+})();
+function persistSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
+}
 
 const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
 const sfx = new SoundFX();
+sfx.setEnabled(settings.sound);
 
 function setGameplayHudVisible(show) {
   const fn = show ? 'remove' : 'add';
@@ -927,8 +954,9 @@ document.addEventListener('pointerlockchange', () => { pointerLocked = document.
 window.addEventListener('mousemove', (e) => {
   if (gameState !== 'playing') return;
   if (!pointerLocked && !draggingMouse) return;
-  player.targetYaw -= e.movementX * 0.0022;
-  player.targetPitch = Math.max(-0.72, Math.min(0.62, player.targetPitch - e.movementY * 0.002));
+  const s = settings.sensitivity || 1.0;
+  player.targetYaw -= e.movementX * 0.0022 * s;
+  player.targetPitch = Math.max(-0.72, Math.min(0.62, player.targetPitch - e.movementY * 0.002 * s));
 });
 
 // Sprint Button (The SOLE visible on-screen control — works via touch hold OR mouse click toggle!)
@@ -1009,6 +1037,7 @@ lookZone.addEventListener('touchstart', (e) => {
 
 lookZone.addEventListener('touchmove', (e) => {
   if (!touchCam.active) return;
+  const s = settings.sensitivity || 1.0;
   for (const t of e.changedTouches) {
     if (t.identifier === touchCam.id) {
       const dx = t.clientX - touchCam.lx;
@@ -1016,8 +1045,8 @@ lookZone.addEventListener('touchmove', (e) => {
       touchCam.lx = t.clientX;
       touchCam.ly = t.clientY;
       touchCam.moved += Math.hypot(dx, dy);
-      player.targetYaw -= dx * 0.0048;
-      player.targetPitch = Math.max(-0.72, Math.min(0.62, player.targetPitch - dy * 0.004));
+      player.targetYaw -= dx * 0.0048 * s;
+      player.targetPitch = Math.max(-0.72, Math.min(0.62, player.targetPitch - dy * 0.004 * s));
     }
   }
 }, { passive: true });
@@ -1040,6 +1069,39 @@ lookZone.addEventListener('touchend', (e) => {
   }
 }, { passive: true });
 
+// Settings Modal Helpers
+let settingsReturnTo = 'start'; // 'start' | 'pause'
+function applyGraphicsQuality() {
+  renderer.setPixelRatio(settings.highGfx ? Math.min(window.devicePixelRatio || 1, 1.75) : 1.0);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  sunLight.shadow.mapSize.set(settings.highGfx ? 1024 : 512, settings.highGfx ? 1024 : 512);
+}
+function syncSettingsUI() {
+  setSound.textContent = sfx.enabled ? 'Açık' : 'Kapalı';
+  setSound.classList.toggle('active', sfx.enabled);
+  setMood.textContent = MOODS[moodIdx].name.replace('Keskin ', '');
+  setCam.textContent = thirdPerson ? '3. Şahıs' : '1. Şahıs';
+  setGfx.textContent = settings.highGfx ? 'Yüksek' : 'Akıcı';
+  setGfx.classList.toggle('active', settings.highGfx);
+  setSens.value = String(settings.sensitivity);
+  setSensVal.textContent = `${Number(settings.sensitivity).toFixed(1)}×`;
+  btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
+  wsSound.textContent = sfx.enabled ? '🔊' : '🔇';
+  if (menuProgress) menuProgress.textContent = `${getTotalPicked().toLocaleString('tr-TR')} / 1.000.000 Meyve`;
+}
+function openSettings(from = 'start') {
+  settingsReturnTo = from;
+  if (from === 'pause') pauseOverlay.classList.add('hidden');
+  syncSettingsUI();
+  settingsOverlay.classList.remove('hidden');
+}
+function closeSettings() {
+  settingsOverlay.classList.add('hidden');
+  if (settingsReturnTo === 'pause') pauseOverlay.classList.remove('hidden');
+}
+syncSettingsUI();
+applyGraphicsQuality();
+
 // Action Pad & Mini HUD Buttons
 btnPick.addEventListener('click', (e) => { e.stopPropagation(); triggerPrimaryAction(); });
 btnOneHit.addEventListener('click', (e) => { e.stopPropagation(); triggerOneHitSkill(); });
@@ -1049,41 +1111,73 @@ btnVehicle.addEventListener('click', (e) => {
   if (inVehicle) exitVehicle();
   else enterVehicle();
 });
-btnCam.addEventListener('click', (e) => { e.stopPropagation(); thirdPerson = !thirdPerson; });
-btnMood.addEventListener('click', (e) => { e.stopPropagation(); applyMood(moodIdx + 1); });
+btnCam.addEventListener('click', (e) => { e.stopPropagation(); thirdPerson = !thirdPerson; syncSettingsUI(); });
+btnMood.addEventListener('click', (e) => { e.stopPropagation(); applyMood(moodIdx + 1); syncSettingsUI(); });
 btnSound.addEventListener('click', (e) => {
   e.stopPropagation();
-  sfx.setEnabled(!sfx.enabled);
-  btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
-  wsSound.textContent = sfx.enabled ? '🔊' : '🔇';
+  settings.sound = !sfx.enabled;
+  sfx.setEnabled(settings.sound);
+  persistSettings();
+  syncSettingsUI();
 });
 btnMenu.addEventListener('click', (e) => { e.stopPropagation(); openPause(); });
 
-// UI Button Bindings
+// Main Menu & Settings Bindings
 btnPlay.addEventListener('click', () => {
   sfx.unlock();
   startOverlay.classList.add('hidden');
   setGameplayHudVisible(true);
-  btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
+  syncSettingsUI();
   try { window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch {}
   gameState = 'playing';
 });
+btnSettings.addEventListener('click', () => { sfx.unlock(); openSettings('start'); });
+btnSettingsClose.addEventListener('click', closeSettings);
+btnSettingsBack.addEventListener('click', closeSettings);
+setSound.addEventListener('click', () => {
+  settings.sound = !sfx.enabled;
+  sfx.setEnabled(settings.sound);
+  persistSettings();
+  syncSettingsUI();
+});
+setMood.addEventListener('click', () => { applyMood(moodIdx + 1); syncSettingsUI(); });
+setCam.addEventListener('click', () => { thirdPerson = !thirdPerson; syncSettingsUI(); });
+setGfx.addEventListener('click', () => {
+  settings.highGfx = !settings.highGfx;
+  persistSettings();
+  applyGraphicsQuality();
+  syncSettingsUI();
+});
+setSens.addEventListener('input', () => {
+  settings.sensitivity = Number(setSens.value) || 1.0;
+  persistSettings();
+  setSensVal.textContent = `${settings.sensitivity.toFixed(1)}×`;
+});
 
 wsClose.addEventListener('click', closeWorkshop);
-wsCam.addEventListener('click', () => { thirdPerson = !thirdPerson; });
-wsMood.addEventListener('click', () => applyMood(moodIdx + 1));
+wsCam.addEventListener('click', () => { thirdPerson = !thirdPerson; syncSettingsUI(); });
+wsMood.addEventListener('click', () => { applyMood(moodIdx + 1); syncSettingsUI(); });
 wsSound.addEventListener('click', () => {
-  sfx.setEnabled(!sfx.enabled);
-  wsSound.textContent = sfx.enabled ? '🔊' : '🔇';
+  settings.sound = !sfx.enabled;
+  sfx.setEnabled(settings.sound);
+  persistSettings();
+  syncSettingsUI();
 });
 
 btnResume.addEventListener('click', closePause);
-btnCamPause.addEventListener('click', () => { thirdPerson = !thirdPerson; closePause(); });
+btnPauseSettings.addEventListener('click', () => openSettings('pause'));
 btnHome.addEventListener('click', () => {
   if (inVehicle) exitVehicle();
   player.pos.set(0, getTerrainHeight(0, 14), 14);
   player.vel.set(0, 0, 0);
   closePause();
+});
+btnMainMenu.addEventListener('click', () => {
+  pauseOverlay.classList.add('hidden');
+  setGameplayHudVisible(false);
+  syncSettingsUI();
+  startOverlay.classList.remove('hidden');
+  gameState = 'start';
 });
 btnReset.addEventListener('click', () => {
   localStorage.removeItem(SAVE_KEY);

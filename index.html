@@ -77,25 +77,87 @@
       <button id="btn-pick" class="act-btn pick" aria-label="Topla" title="Topla (Boşluk / Sol Tık)">✋</button>
     </div>
 
-    <!-- Başlangıç Ekranı -->
-    <div id="start-overlay" class="overlay">
-      <div class="modal-card start-card">
-        <div class="badge-top">1.000.000 MEYVE HEDEFİ • GERÇEKÇİ 3D</div>
-        <h1>One Million Fruit</h1>
-        <p class="subtitle">
-          Birbirine bağlı üç bahçeyi aşama aşama temizle. Normal ağaçlarda <b>100</b>, dev anıt ağaçlarda <b>500</b> meyve seni bekliyor. Tüm ekipmanları ve binilebilir hasat arabasını <b>Geliştirme Kulübesi</b>'nden aç.
-        </p>
-        <div class="flow-pills">
-          <span>1. Elma Bahçesi</span>
-          <span class="arrow">→</span>
-          <span>2. Armut Bahçesi</span>
-          <span class="arrow">→</span>
-          <span>3. Portakal Bahçesi</span>
+    <!-- Gerçek Oyun Ana Menüsü (Canlı 3D Gün Batımı Vadisi Üzerinde) -->
+    <div id="start-overlay" class="main-menu">
+      <div class="menu-scrim"></div>
+      <div class="menu-content">
+        <div class="menu-brand">
+          <div class="menu-eyebrow">GERÇEKÇİ 3D AÇIK DÜNYA HASAT</div>
+          <h1 class="menu-title">ONE<br />MILLION<br /><span>FRUIT</span></h1>
+          <div class="menu-line"></div>
         </div>
-        <button id="btn-play" class="primary-btn">Oyuna Başla</button>
-        <div class="controls-summary">
-          <div><b>PC:</b> <b>WASD</b> yürü/sür • <b>Shift</b> hızlı koş • <b>Tık/Boşluk</b> topla • <b>Q/Sağ Tık</b> Tek Vuruş • <b>E</b> araba/kulübe • <b>V</b> kamera • <b>Esc</b> menü</div>
-          <div><b>Mobil:</b> Sol <b>stick</b> yürü/sür • Sağ ekran bak • <b>✋</b> Topla • <b>💥</b> Tek Vuruş • <b>⚡</b> Hızlı Koş • <b>🚜</b> Araba</div>
+        <div class="menu-actions">
+          <button id="btn-play" class="menu-btn play">
+            <span class="mb-ico">▶</span>
+            <span>OYNA</span>
+          </button>
+          <button id="btn-settings" class="menu-btn secondary">
+            <span class="mb-ico">⚙</span>
+            <span>AYARLAR</span>
+          </button>
+        </div>
+      </div>
+      <div class="menu-footer">
+        <span id="menu-progress">0 / 1.000.000 Meyve</span>
+        <span>v7.2</span>
+      </div>
+    </div>
+
+    <!-- Ayarlar Ekranı (Ana Menü & Duraklatma'dan açılır) -->
+    <div id="settings-overlay" class="overlay hidden">
+      <div class="modal-card settings-card">
+        <div class="ws-header">
+          <div>
+            <h2>Ayarlar</h2>
+            <p class="ws-sub">Görüntü, ses ve kamera tercihlerin otomatik kaydedilir.</p>
+          </div>
+          <button id="btn-settings-close" class="close-x" aria-label="Kapat">✕</button>
+        </div>
+
+        <div class="settings-list">
+          <div class="setting-row">
+            <div>
+              <b>Ses &amp; Ambiyans</b>
+              <div class="s-desc">Hasat, adım, motor, rüzgar ve akşam cırcır böceği sesleri.</div>
+            </div>
+            <button id="set-sound" class="seg-btn active">Açık</button>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <b>Atmosfer (Zaman)</b>
+              <div class="s-desc">Oyun varsayılan olarak Gün Batımı'nda başlar.</div>
+            </div>
+            <button id="set-mood" class="seg-btn">Gün Batımı</button>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <b>Kamera Açısı</b>
+              <div class="s-desc">3. şahıs karakter veya 1. şahıs el görünümü.</div>
+            </div>
+            <button id="set-cam" class="seg-btn">3. Şahıs</button>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <b>Grafik Kalitesi</b>
+              <div class="s-desc">Yüksek keskinlik veya mobil için akıcı mod.</div>
+            </div>
+            <button id="set-gfx" class="seg-btn active">Yüksek</button>
+          </div>
+
+          <div class="setting-row col">
+            <div class="s-top">
+              <b>Kamera Hassasiyeti</b>
+              <b id="set-sens-val" class="accent-val">1.0×</b>
+            </div>
+            <input id="set-sens" class="range-input" type="range" min="0.5" max="2.0" step="0.1" value="1.0" />
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <button id="btn-settings-back" class="primary-btn">Tamam</button>
         </div>
       </div>
     </div>
@@ -149,8 +211,9 @@
         </div>
         <div class="modal-btns">
           <button id="btn-resume" class="primary-btn">Devam Et</button>
-          <button id="btn-cam-pause" class="secondary-btn">Kamera Değiştir (V)</button>
+          <button id="btn-pause-settings" class="secondary-btn">⚙ Ayarlar</button>
           <button id="btn-home" class="secondary-btn">Köy Meydanına Dön</button>
+          <button id="btn-main-menu" class="secondary-btn">Ana Menüye Dön</button>
           <button id="btn-reset" class="danger-btn">Oyunu Sıfırla</button>
         </div>
       </div>
