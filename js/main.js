@@ -19,6 +19,7 @@ import {
   ROAD_SEGMENTS,
   FRUIT_DEFS,
   ORCHARDS,
+  pushOutOfOrchard,
   MARKET_POS,
   WORKSHOP_POS,
   VEHICLE_SPAWN,
@@ -278,7 +279,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xc99272, 0.00095);
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 2800);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 3200);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -1293,16 +1294,11 @@ function resolveCollisions(pos, radius) {
     pos.z = POND_POS.z + (pos.z - POND_POS.z) * push;
   }
 
-  // Locked orchard perimeter barriers (until stage cleared!)
+  // Locked orchard sector barriers (inner base wall + dividing valley walls!)
   for (const key of ['pear', 'orange']) {
     if (save.unlocked[key]) continue;
     const o = ORCHARDS[key];
-    const dO = Math.hypot(pos.x - o.x, pos.z - o.z);
-    if (dO < o.r + radius + 1.2) {
-      const push = (o.r + radius + 1.2) / (dO || 1);
-      pos.x = o.x + (pos.x - o.x) * push;
-      pos.z = o.z + (pos.z - o.z) * push;
-    }
+    pushOutOfOrchard(o, pos, radius + 1.2);
     for (const b of world.gateBarriers[key]) {
       const db = Math.hypot(pos.x - b.x, pos.z - b.z);
       if (db < b.r + radius) {
@@ -1337,15 +1333,39 @@ function drawMinimap() {
   const h = minimapCanvas.height;
   const cx = w * 0.5;
   const cy = h * 0.5;
-  const scale = (w * 0.46) / 5200;
+  const actorPos = inVehicle ? vehicle.pos : player.pos;
+  const distOrigin = Math.hypot(actorPos.x, actorPos.z);
+  // Adaptive radar zoom: crisp 420m view near base, zooms out smoothly up to 66km deep inside orchards!
+  const viewR = Math.min(66000, Math.max(420, distOrigin * 1.48));
+  const scale = (w * 0.46) / viewR;
 
   mmCtx.clearRect(0, 0, w, h);
   mmCtx.fillStyle = '#253020';
   mmCtx.fillRect(0, 0, w, h);
 
+  // 3 Colossal 120° Sector Orchards starting just 92m from base!
+  Object.values(ORCHARDS).forEach((o) => {
+    const unlocked = save.unlocked[o.id];
+    const rIn = o.innerR * scale;
+    const rOut = Math.min(w * 0.72, o.outerR * scale);
+    const a0 = o.centerAng - o.halfSpan + 0.015;
+    const a1 = o.centerAng + o.halfSpan - 0.015;
+    mmCtx.beginPath();
+    mmCtx.arc(cx, cy, rOut, a0, a1, false);
+    mmCtx.arc(cx, cy, rIn, a1, a0, true);
+    mmCtx.closePath();
+    mmCtx.fillStyle = unlocked
+      ? (o.id === 'apple' ? 'rgba(168,46,42,0.52)' : o.id === 'pear' ? 'rgba(128,154,54,0.52)' : 'rgba(214,108,32,0.52)')
+      : 'rgba(60,60,56,0.56)';
+    mmCtx.fill();
+    mmCtx.strokeStyle = unlocked ? 'rgba(235,215,175,0.45)' : 'rgba(140,140,130,0.32)';
+    mmCtx.lineWidth = 1;
+    mmCtx.stroke();
+  });
+
   // Roads
-  mmCtx.strokeStyle = 'rgba(210, 182, 136, 0.62)';
-  mmCtx.lineWidth = 1.8;
+  mmCtx.strokeStyle = 'rgba(220, 194, 148, 0.65)';
+  mmCtx.lineWidth = 1.6;
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
     mmCtx.beginPath();
     mmCtx.moveTo(cx + ax * scale, cy + az * scale);
@@ -1353,37 +1373,25 @@ function drawMinimap() {
     mmCtx.stroke();
   }
 
-  // Orchards
-  Object.values(ORCHARDS).forEach((o) => {
-    const unlocked = save.unlocked[o.id];
-    mmCtx.beginPath();
-    mmCtx.arc(cx + o.x * scale, cy + o.z * scale, o.r * scale, 0, Math.PI * 2);
-    mmCtx.fillStyle = unlocked
-      ? (o.id === 'apple' ? 'rgba(168,46,42,0.48)' : o.id === 'pear' ? 'rgba(128,154,54,0.48)' : 'rgba(214,108,32,0.48)')
-      : 'rgba(60,60,56,0.52)';
-    mmCtx.fill();
-    mmCtx.strokeStyle = unlocked ? 'rgba(235,215,175,0.4)' : 'rgba(140,140,130,0.28)';
-    mmCtx.lineWidth = 1;
-    mmCtx.stroke();
-  });
-
-  // Pond
+  // Southern Lake
   mmCtx.beginPath();
-  mmCtx.arc(cx + POND_POS.x * scale, cy + POND_POS.z * scale, POND_POS.r * scale, 0, Math.PI * 2);
-  mmCtx.fillStyle = 'rgba(46, 98, 118, 0.78)';
+  mmCtx.arc(cx + POND_POS.x * scale, cy + POND_POS.z * scale, Math.max(2.2, POND_POS.r * scale), 0, Math.PI * 2);
+  mmCtx.fillStyle = 'rgba(46, 114, 138, 0.85)';
   mmCtx.fill();
 
-  // Village Plaza dot
+  // Village Base Plaza
   mmCtx.beginPath();
-  mmCtx.arc(cx, cy, Math.max(3.2, 24 * scale), 0, Math.PI * 2);
-  mmCtx.fillStyle = 'rgba(210, 192, 164, 0.85)';
+  mmCtx.arc(cx, cy, Math.max(3.6, 28 * scale), 0, Math.PI * 2);
+  mmCtx.fillStyle = 'rgba(226, 208, 178, 0.9)';
   mmCtx.fill();
 
   // Workshop & Market markers
-  mmCtx.fillStyle = '#5eead4';
-  mmCtx.fillRect(cx + WORKSHOP_POS.x * scale - 2.5, cy + WORKSHOP_POS.z * scale - 2.5, 5, 5);
-  mmCtx.fillStyle = '#fbbf24';
-  mmCtx.fillRect(cx + MARKET_POS.x * scale - 2.5, cy + MARKET_POS.z * scale - 2.5, 5, 5);
+  if (viewR < 1600) {
+    mmCtx.fillStyle = '#5eead4';
+    mmCtx.fillRect(cx + WORKSHOP_POS.x * scale - 2.5, cy + WORKSHOP_POS.z * scale - 2.5, 5, 5);
+    mmCtx.fillStyle = '#fbbf24';
+    mmCtx.fillRect(cx + MARKET_POS.x * scale - 2.5, cy + MARKET_POS.z * scale - 2.5, 5, 5);
+  }
 
   // Owned Vehicle marker
   if (save.ownedGear.includes('tasima_arabasi') && !inVehicle) {
@@ -1392,7 +1400,6 @@ function drawMinimap() {
   }
 
   // Player directional arrow
-  const actorPos = inVehicle ? vehicle.pos : player.pos;
   const px = cx + actorPos.x * scale;
   const py = cy + actorPos.z * scale;
   const heading = inVehicle ? vehicle.yaw : player.yaw;
@@ -1512,14 +1519,14 @@ function tick() {
   if (gameState === 'playing') {
     if (inVehicle) {
       // ---------- REALISTIC DRIVABLE VEHICLE PHYSICS ----------
-      const maxSpeed = sprinting ? 82 : 44;
-      const accel = inFwd > 0 ? 38 : inFwd < 0 ? 26 : 0;
+      const maxSpeed = sprinting ? 95 : 48;
+      const accel = inFwd > 0 ? 44 : inFwd < 0 ? 30 : 0;
       if (Math.abs(inFwd) > 0.05) {
         vehicle.speed += inFwd * accel * dt;
       } else {
         vehicle.speed *= Math.exp(-2.8 * dt);
       }
-      vehicle.speed = Math.max(-18, Math.min(maxSpeed, vehicle.speed));
+      vehicle.speed = Math.max(-20, Math.min(maxSpeed, vehicle.speed));
 
       const targetSteer = -inStrafe * 0.56;
       vehicle.steer += (targetSteer - vehicle.steer) * (1 - Math.exp(-9 * dt));
@@ -1544,7 +1551,7 @@ function tick() {
       const terrainRoll = Math.atan2(hLeft - hRight, 1.9);
 
       const suspPitch = -inFwd * 0.032;
-      const suspRoll = vehicle.steer * (vehicle.speed / 55) * 0.065;
+      const suspRoll = vehicle.steer * (vehicle.speed / 65) * 0.065;
       vehicle.pitch += (terrainPitch + suspPitch - vehicle.pitch) * (1 - Math.exp(-10 * dt));
       vehicle.roll += (terrainRoll + suspRoll - vehicle.roll) * (1 - Math.exp(-10 * dt));
 
@@ -1560,7 +1567,7 @@ function tick() {
 
       player.pos.copy(vehicle.pos);
       animateCharacter(character, dt, { seated: true, steerAngle: vehicle.steer });
-      sfx.updateEngine(true, vehicle.speed / 56);
+      sfx.updateEngine(true, vehicle.speed / 64);
 
       // Smooth drive-by proximity harvest when cruising slowly through unlocked orchards!
       driveHarvestTick -= dt;
@@ -1596,7 +1603,7 @@ function tick() {
       }
 
       // Smooth chase / cockpit camera
-      const targetFov = sprinting ? 72 : 61;
+      const targetFov = sprinting ? 74 : 62;
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
       camera.updateProjectionMatrix();
 

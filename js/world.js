@@ -31,42 +31,54 @@ import {
   applyHeightFog,
 } from './textures.js';
 
-export const WORLD_SIZE = 12800;
+export const WORLD_SIZE = 136000;
 export const WORLD_HALF = WORLD_SIZE / 2;
-export const PLAY_RADIUS = 5400;
+export const PLAY_RADIUS = 62800;
 
 export const MARKET_POS = new THREE.Vector3(-14.5, 0, -9.5);
 export const WORKSHOP_POS = new THREE.Vector3(14.5, 0, -9.5);
 export const FOUNTAIN_POS = new THREE.Vector3(0, 0, 5.5);
 export const VEHICLE_SPAWN = new THREE.Vector3(9.5, 0, 6.2);
-export const POND_POS = { x: 0, z: 540, r: 95 };
+export const POND_POS = { x: 0, z: 240, r: 62 };
 export const WATER_LEVEL = -0.38;
 
-// 500x LARGER ORCHARDS: r = 72 * sqrt(500) ≈ 1,610m (8.14 km² EACH = 500.02× old area!)
-// Generous open rolling valleys between all three orchards & central village courtyard!
+// 500x LARGER AGAIN (250,000x original!): Each 120° sector spans r = 92m .. 62,400m
+// Area per orchard ≈ 4,074 km² EACH (500.3× v9.0!)
+// Total across 3 orchards ≈ 12,222 km² — AND ALL 3 gates start just 92m from the base!
+export const ORCHARD_INNER_R = 92;
+export const ORCHARD_OUTER_R = 62400;
+export const ORCHARD_GAP_HALF = 28;
+const DIVIDER_ANGLES = [-5 * Math.PI / 6, -Math.PI / 6, Math.PI / 2];
+
 export const ORCHARDS = {
   apple: {
     id: 'apple',
     name: 'Elma Bahçesi',
-    x: -2050,
-    z: -150,
-    r: 1610,
+    centerAng: (5 * Math.PI) / 6, // SW / West-South
+    halfSpan: Math.PI / 3,
+    innerR: ORCHARD_INNER_R,
+    outerR: ORCHARD_OUTER_R,
+    gapHalf: ORCHARD_GAP_HALF,
     accent: 0x992420,
   },
   pear: {
     id: 'pear',
     name: 'Armut Bahçesi',
-    x: 0,
-    z: -3350,
-    r: 1610,
+    centerAng: -Math.PI / 2, // North
+    halfSpan: Math.PI / 3,
+    innerR: ORCHARD_INNER_R,
+    outerR: ORCHARD_OUTER_R,
+    gapHalf: ORCHARD_GAP_HALF,
     accent: 0x6c8028,
   },
   orange: {
     id: 'orange',
     name: 'Portakal Bahçesi',
-    x: 2050,
-    z: -150,
-    r: 1610,
+    centerAng: Math.PI / 6, // SE / East-South
+    halfSpan: Math.PI / 3,
+    innerR: ORCHARD_INNER_R,
+    outerR: ORCHARD_OUTER_R,
+    gapHalf: ORCHARD_GAP_HALF,
     accent: 0xc25b14,
   },
 };
@@ -76,6 +88,69 @@ export const FRUIT_DEFS = {
   pear: { id: 'pear', name: 'Armut', value: 5, color: 0x8d9b34, radius: 0.23 },
   orange: { id: 'orange', name: 'Portakal', value: 11, color: 0xd96614, radius: 0.25 },
 };
+
+function angleDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+// Exact signed margin (in meters): >0 inside orchard, <0 outside orchard
+export function orchardSignedMargin(o, x, z) {
+  const r = Math.hypot(x, z);
+  const dInner = r - o.innerR;
+  const dOuter = o.outerR - r;
+  const ang = Math.atan2(z, x);
+  const ad = Math.abs(angleDiff(ang, o.centerAng));
+  let dSide;
+  if (ad <= o.halfSpan) {
+    dSide = r * Math.sin(o.halfSpan - ad) - o.gapHalf;
+  } else {
+    dSide = -r * Math.sin(Math.min(Math.PI / 2, ad - o.halfSpan)) - o.gapHalf;
+  }
+  const dPond = Math.hypot(x - POND_POS.x, z - POND_POS.z) - (POND_POS.r + 18);
+  return Math.min(dInner, dOuter, dSide, dPond);
+}
+
+export function isInsideOrchard(o, x, z, pad = 0) {
+  return orchardSignedMargin(o, x, z) > -pad;
+}
+
+// Smoothly keeps players/vehicles outside locked sector orchards (inner arc + dividing walls)
+export function pushOutOfOrchard(o, pos, pad = 1.6) {
+  const r = Math.hypot(pos.x, pos.z);
+  const ang = Math.atan2(pos.z, pos.x);
+  const dAng = angleDiff(ang, o.centerAng);
+  const ad = Math.abs(dAng);
+  if (r < o.innerR - pad || r > o.outerR + pad) return;
+  const dInner = r - (o.innerR - pad);
+  const dOuter = (o.outerR + pad) - r;
+  let dSide;
+  if (ad <= o.halfSpan) {
+    dSide = r * Math.sin(o.halfSpan - ad) - (o.gapHalf - pad);
+  } else {
+    dSide = -r * Math.sin(Math.min(Math.PI / 2, ad - o.halfSpan)) - (o.gapHalf - pad);
+  }
+  if (dInner <= 0 || dOuter <= 0 || dSide <= 0) return;
+
+  if (dInner <= dSide && dInner <= dOuter) {
+    const k = Math.max(0.01, o.innerR - pad) / (r || 1);
+    pos.x *= k;
+    pos.z *= k;
+  } else if (dOuter <= dSide) {
+    const k = (o.outerR + pad) / (r || 1);
+    pos.x *= k;
+    pos.z *= k;
+  } else {
+    const sideAng = o.centerAng + (dAng >= 0 ? o.halfSpan : -o.halfSpan);
+    const dx = Math.cos(sideAng), dz = Math.sin(sideAng);
+    const nx = dAng >= 0 ? -dz : dz;
+    const nz = dAng >= 0 ? dx : -dx;
+    pos.x += nx * dSide;
+    pos.z += nz * dSide;
+  }
+}
 
 function seededRandom(seed) {
   let s = seed >>> 0;
@@ -107,29 +182,26 @@ function distToSegment(x, z, ax, az, bx, bz) {
   return Math.hypot(x - (ax + t * vx), z - (az + t * vz));
 }
 
-// Grand interconnected estate boulevard network across the 12.8 km × 12.8 km valley!
+// Grand estate road network: 3 entry/core highways + 3 dividing valley boulevards + 580m inner ring loop!
+const RING_R = 580;
+const RING_SEGS = 12;
 export const ROAD_SEGMENTS = [
-  // Village -> Elma orchard core
-  [0, 0, -2050, -150],
-  // Village -> Armut orchard core
-  [0, 0, 0, -3350],
-  // Village -> Portakal orchard core
-  [0, 0, 2050, -150],
-  // Direct highway: Elma <-> Armut
-  [-2050, -150, 0, -3350],
-  // Direct highway: Armut <-> Portakal
-  [0, -3350, 2050, -150],
-  // Village -> Southern Pond
-  [0, 6, 0, 448],
-  // Scenic southern lakeside boulevard connecting Elma <-> Pond <-> Portakal
-  [-2050, -150, -520, 445],
-  [-520, 445, 0, 445],
-  [0, 445, 520, 445],
-  [520, 445, 2050, -150],
+  [0, 0, Math.cos((5 * Math.PI) / 6) * 62000, Math.sin((5 * Math.PI) / 6) * 62000],
+  [0, 0, 0, -62000],
+  [0, 0, Math.cos(Math.PI / 6) * 62000, Math.sin(Math.PI / 6) * 62000],
+  [0, 0, Math.cos((-5 * Math.PI) / 6) * 62000, Math.sin((-5 * Math.PI) / 6) * 62000],
+  [0, 0, Math.cos(-Math.PI / 6) * 62000, Math.sin(-Math.PI / 6) * 62000],
+  [0, 6, 0, POND_POS.z - POND_POS.r + 4],
+  [0, POND_POS.z + POND_POS.r + 12, 0, 62000],
 ];
+for (let i = 0; i < RING_SEGS; i++) {
+  const a0 = (i / RING_SEGS) * Math.PI * 2;
+  const a1 = ((i + 1) / RING_SEGS) * Math.PI * 2;
+  ROAD_SEGMENTS.push([Math.cos(a0) * RING_R, Math.sin(a0) * RING_R, Math.cos(a1) * RING_R, Math.sin(a1) * RING_R]);
+}
 
 export function isOnPath(x, z, pad = 0) {
-  if (Math.hypot(x, z) < 25 + pad) return true;
+  if (Math.hypot(x, z) < 28 + pad) return true;
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
     if (distToSegment(x, z, ax, az, bx, bz) < 6.8 + pad) return true;
   }
@@ -137,7 +209,7 @@ export function isOnPath(x, z, pad = 0) {
 }
 
 function getPathBlend(x, z, noise = 0) {
-  let minD = Math.max(0, Math.hypot(x, z) - 24.0);
+  let minD = Math.max(0, Math.hypot(x, z) - 27.0);
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
     const d = distToSegment(x, z, ax, az, bx, bz) - 6.0;
     if (d < minD) minD = d;
@@ -147,15 +219,14 @@ function getPathBlend(x, z, noise = 0) {
 
 export function getTerrainHeight(x, z) {
   const distCenter = Math.hypot(x, z);
-  const plazaBlend = smoothstep(28, 68, distCenter);
+  const plazaBlend = smoothstep(30, 74, distCenter);
 
   let h =
-    Math.sin(x * 0.0048) * Math.cos(z * 0.0045) * 9.5 +
-    Math.sin(x * 0.012 + 0.8) * Math.sin(z * 0.011 - 0.5) * 3.4 +
-    Math.cos(x * 0.029 - 0.4) * Math.sin(z * 0.026 + 0.3) * 0.85;
+    Math.sin(x * 0.0042) * Math.cos(z * 0.004) * 10.5 +
+    Math.sin(x * 0.0115 + 0.8) * Math.sin(z * 0.0108 - 0.5) * 3.6 +
+    Math.cos(x * 0.027 - 0.4) * Math.sin(z * 0.025 + 0.3) * 0.85;
   h *= plazaBlend;
 
-  // Gentle flattening along boulevard corridors for silky-smooth high-speed driving
   let roadFlat = 1.0;
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
     const d = distToSegment(x, z, ax, az, bx, bz);
@@ -163,34 +234,32 @@ export function getTerrainHeight(x, z) {
   }
   h *= roadFlat;
 
-  // Southern lake basin depression
   const distPond = Math.hypot(x - POND_POS.x, z - POND_POS.z);
-  if (distPond < POND_POS.r + 36) {
-    const t = 1 - smoothstep(POND_POS.r - 10, POND_POS.r + 32, distPond);
+  if (distPond < POND_POS.r + 34) {
+    const t = 1 - smoothstep(POND_POS.r - 10, POND_POS.r + 30, distPond);
     h = h * (1 - t) - 3.6 * t;
   }
 
-  // Grand mountain range ringing the 12.8 km valley
-  if (distCenter > PLAY_RADIUS - 80) {
-    const rimT = smoothstep(PLAY_RADIUS - 80, PLAY_RADIUS + 540, distCenter);
+  if (distCenter > PLAY_RADIUS - 260) {
+    const rimT = smoothstep(PLAY_RADIUS - 260, PLAY_RADIUS + 1800, distCenter);
     const ang = Math.atan2(z, x);
     const ridge =
       0.72 +
       0.24 * Math.sin(ang * 5.0 + 0.5) +
       0.16 * Math.sin(ang * 9.0 - 0.8) +
       0.12 * Math.cos(ang * 13.0 + 0.3);
-    h = h * (1 - rimT * 0.35) + rimT * 260 * ridge;
+    h = h * (1 - rimT * 0.35) + rimT * 420 * ridge;
   }
 
   return h;
 }
 
 export function getZoneName(x, z) {
-  if (Math.hypot(x, z) < 32) return 'Köy Meydanı';
-  if (Math.hypot(x - POND_POS.x, z - POND_POS.z) < POND_POS.r + 22) return 'Göl Kenarı';
-  if (Math.hypot(x - ORCHARDS.apple.x, z - ORCHARDS.apple.z) < ORCHARDS.apple.r + 12) return 'Elma Bahçesi';
-  if (Math.hypot(x - ORCHARDS.pear.x, z - ORCHARDS.pear.z) < ORCHARDS.pear.r + 12) return 'Armut Bahçesi';
-  if (Math.hypot(x - ORCHARDS.orange.x, z - ORCHARDS.orange.z) < ORCHARDS.orange.r + 12) return 'Portakal Bahçesi';
+  if (Math.hypot(x, z) < 34) return 'Köy Meydanı';
+  if (Math.hypot(x - POND_POS.x, z - POND_POS.z) < POND_POS.r + 20) return 'Göl Kenarı';
+  for (const o of Object.values(ORCHARDS)) {
+    if (orchardSignedMargin(o, x, z) >= -2) return o.name;
+  }
   return 'Vadi Yolu';
 }
 
@@ -454,7 +523,7 @@ export function buildWorld(scene) {
       const wz = lz + cz;
       const y = getTerrainHeight(wx, wz) + yBias;
       p.setY(i, y);
-      uv.setXY(i, wx * 0.1, wz * 0.1);
+      uv.setXY(i, (lx + (((cx % 10) + 10) % 10)) * 0.1, (lz + (((cz % 10) + 10) % 10)) * 0.1);
 
       const distPond = Math.hypot(wx - POND_POS.x, wz - POND_POS.z);
       const distC = Math.hypot(wx, wz);
@@ -499,11 +568,11 @@ export function buildWorld(scene) {
     vertexColors: true,
   }), 0xcf936e, 0.0014);
 
-  // Outer world skirt covering the full 14.4 km × 14.4 km mountain valley
-  const skirtGeo = new THREE.PlaneGeometry(14400, 14400, 80, 80);
+  // Sliding outer world skirt (22 km × 22 km!) so the 136 km valley floor stretches endlessly
+  const skirtGeo = new THREE.PlaneGeometry(22000, 22000, 72, 72);
   skirtGeo.rotateX(-Math.PI / 2);
-  writeTerrainVertexData(skirtGeo, 0, 0, -2.4);
   const skirtMesh = new THREE.Mesh(skirtGeo, terrainMat);
+  skirtMesh.frustumCulled = false;
   scene.add(skirtMesh);
 
   // High-resolution sliding local terrain patch (10m vertex resolution!)
@@ -517,7 +586,17 @@ export function buildWorld(scene) {
 
   let lastTerrainCX = 1e9;
   let lastTerrainCZ = 1e9;
+  let lastSkirtCX = 1e9;
+  let lastSkirtCZ = 1e9;
   function updateLocalTerrain(px, pz) {
+    const kx = Math.round(px / 1000) * 1000;
+    const kz = Math.round(pz / 1000) * 1000;
+    if (kx !== lastSkirtCX || kz !== lastSkirtCZ) {
+      lastSkirtCX = kx;
+      lastSkirtCZ = kz;
+      skirtMesh.position.set(kx, 0, kz);
+      writeTerrainVertexData(skirtGeo, kx, kz, -2.6);
+    }
     const sx = Math.round(px / 64) * 64;
     const sz = Math.round(pz / 64) * 64;
     if (sx === lastTerrainCX && sz === lastTerrainCZ) return;
@@ -1028,22 +1107,29 @@ export function buildWorld(scene) {
     return out;
   }
 
-  const placedGates = [];
+  // Place 3 grand stone archway gates right at 92m from the base + side gates along the 580m ring road!
   Object.values(ORCHARDS).forEach((o) => {
     const lockedKey = o.id === 'apple' ? null : o.id;
-    for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
-      const hits = intersectSegmentCircle(ax, az, bx, bz, o.x, o.z, o.r);
-      for (const h of hits) {
-        if (placedGates.some((g) => Math.hypot(g.x - h.x, g.z - h.z) < 25)) continue;
-        placedGates.push(h);
-        buildArchGate(h.x, h.z, h.yaw, lockedKey);
-      }
-    }
+    const gx = Math.cos(o.centerAng) * o.innerR;
+    const gz = Math.sin(o.centerAng) * o.innerR;
+    const yaw = Math.atan2(Math.cos(o.centerAng), Math.sin(o.centerAng));
+    buildArchGate(gx, gz, yaw, lockedKey);
+  });
+  DIVIDER_ANGLES.forEach((rayAng) => {
+    const rx = Math.cos(rayAng), rz = Math.sin(rayAng);
+    const nx = -rz, nz = rx;
+    [-1, 1].forEach((side) => {
+      const gx = rx * RING_R + nx * side * ORCHARD_GAP_HALF;
+      const gz = rz * RING_R + nz * side * ORCHARD_GAP_HALF;
+      const o = Object.values(ORCHARDS).find((or) => orchardSignedMargin(or, gx + nx * side * 8, gz + nz * side * 8) > 0);
+      const lockedKey = o && o.id !== 'apple' ? o.id : null;
+      buildArchGate(gx, gz, Math.atan2(nx, nz), lockedKey);
+    });
   });
 
-  // 10. Chunk-Streamed Dry-Stone Boundary Walls around all 30 km of combined orchard perimeter
+  // 10. Chunk-Streamed Dry-Stone Walls along the 92m base arc & both sides of all 3 62km dividing avenues!
   const wallPostGeo = new THREE.BoxGeometry(10.2, 1.25, 0.72);
-  const MAX_WALL_INST = 380;
+  const MAX_WALL_INST = 520;
   const wallInst = new THREE.InstancedMesh(wallPostGeo, stoneMat, MAX_WALL_INST);
   wallInst.castShadow = true;
   wallInst.receiveShadow = true;
@@ -1054,26 +1140,47 @@ export function buildWorld(scene) {
   const dummy = new THREE.Object3D();
   function updateNearbyWalls(px, pz) {
     let wi = 0;
-    Object.values(ORCHARDS).forEach((o) => {
-      const distCenter = Math.hypot(px - o.x, pz - o.z);
-      if (Math.abs(distCenter - o.r) > 480) return;
-      const centerAng = Math.atan2(pz - o.z, px - o.x);
-      const step = 9.9 / o.r;
-      const halfArc = 0.28;
-      const steps = Math.floor((halfArc * 2) / step);
-      for (let i = 0; i <= steps; i++) {
-        if (wi >= MAX_WALL_INST) break;
-        const a = centerAng - halfArc + i * step;
-        const wx = o.x + Math.cos(a) * o.r;
-        const wz = o.z + Math.sin(a) * o.r;
-        if (isOnPath(wx, wz, 5.2)) continue;
+    const distOrigin = Math.hypot(px, pz);
+
+    if (distOrigin < 460) {
+      const segs = 60;
+      for (let i = 0; i < segs && wi < MAX_WALL_INST; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const wx = Math.cos(a) * ORCHARD_INNER_R;
+        const wz = Math.sin(a) * ORCHARD_INNER_R;
+        if (isOnPath(wx, wz, 4.8)) continue;
         dummy.position.set(wx, getTerrainHeight(wx, wz) + 0.56, wz);
         dummy.rotation.set(0, -a + Math.PI / 2, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         wallInst.setMatrixAt(wi++, dummy.matrix);
       }
-    });
+    }
+
+    for (const rayAng of DIVIDER_ANGLES) {
+      const dx = Math.cos(rayAng), dz = Math.sin(rayAng);
+      const tProj = px * dx + pz * dz;
+      const perp = Math.abs(-px * dz + pz * dx);
+      if (perp > 420 || tProj < ORCHARD_INNER_R - 260 || tProj > ORCHARD_OUTER_R + 260) continue;
+      const nx = -dz, nz = dx;
+      const yaw = Math.atan2(dx, dz) + Math.PI / 2;
+      const tStart = Math.max(ORCHARD_INNER_R + 4, Math.floor((tProj - 240) / 10) * 10);
+      const tEnd = Math.min(ORCHARD_OUTER_R - 4, tProj + 240);
+      for (let t = tStart; t <= tEnd && wi < MAX_WALL_INST; t += 10) {
+        for (const side of [-1, 1]) {
+          if (wi >= MAX_WALL_INST) break;
+          const wx = dx * t + nx * side * ORCHARD_GAP_HALF;
+          const wz = dz * t + nz * side * ORCHARD_GAP_HALF;
+          if (isOnPath(wx, wz, 5.2) || Math.hypot(wx - POND_POS.x, wz - POND_POS.z) < POND_POS.r + 18) continue;
+          dummy.position.set(wx, getTerrainHeight(wx, wz) + 0.56, wz);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          wallInst.setMatrixAt(wi++, dummy.matrix);
+        }
+      }
+    }
+
     wallInst.count = wi;
     wallInst.instanceMatrix.needsUpdate = true;
   }
@@ -1163,18 +1270,21 @@ export function buildWorld(scene) {
   scene.add(lodInst);
   const lodColors = { apple: 0x4b6e31, pear: 0x5d7b38, orange: 0x3a6732 };
 
+  const sectorAreaM2 = ((Math.PI * (ORCHARD_OUTER_R * ORCHARD_OUTER_R - ORCHARD_INNER_R * ORCHARD_INNER_R)) / 3) - 2 * ORCHARD_GAP_HALF * (ORCHARD_OUTER_R - ORCHARD_INNER_R);
   const worldStats = {
-    orchardAreaMultiplier: 500,
-    orchardRadius: ORCHARDS.apple.r,
-    orchardAreaKm2Each: +((Math.PI * ORCHARDS.apple.r * ORCHARDS.apple.r) / 1e6).toFixed(2),
-    estimatedTotalTrees: Math.round(3 * ((Math.PI * (ORCHARDS.apple.r - 10) * (ORCHARDS.apple.r - 10)) / (CELL_SIZE * CELL_SIZE)) * 0.94),
+    orchardAreaMultiplier: 250000,
+    vsPrevMultiplier: +(sectorAreaM2 / (Math.PI * 1610 * 1610)).toFixed(1),
+    innerGateDistM: ORCHARD_INNER_R,
+    orchardOuterRadiusM: ORCHARD_OUTER_R,
+    orchardAreaKm2Each: +(sectorAreaM2 / 1e6).toFixed(1),
+    estimatedTotalTrees: Math.round(3 * (sectorAreaM2 / (CELL_SIZE * CELL_SIZE)) * 0.94),
     streamedTrees: 0,
     lodCanopies: 0,
   };
 
   function orchardAt(x, z, margin = 10) {
     for (const o of Object.values(ORCHARDS)) {
-      if (Math.hypot(x - o.x, z - o.z) < o.r - margin) return o;
+      if (orchardSignedMargin(o, x, z) > margin) return o;
     }
     return null;
   }
@@ -1450,24 +1560,26 @@ export function buildWorld(scene) {
     }
   }
 
-  // 12. Perimeter Pine Forest along the grand 5.4 km mountain ridge
+  // 12. Scenic Cypress/Pine Grove framing the village valley base avenues
   const pinePositions = [];
-  for (let i = 0; i < 720; i++) {
-    const a = rand() * Math.PI * 2;
-    const rad = PLAY_RADIUS - 60 + rand() * 440;
-    const px = Math.cos(a) * rad;
-    const pz = Math.sin(a) * rad;
-    pinePositions.push({ x: px, y: getTerrainHeight(px, pz), z: pz, s: 2.2 + rand() * 2.2 });
+  for (let i = 0; i < 96; i++) {
+    const rayAng = DIVIDER_ANGLES[i % 3];
+    const t = 115 + (Math.floor(i / 3) % 16) * 28 + rand() * 12;
+    const side = (i % 2 === 0 ? 1 : -1) * (16 + rand() * 6);
+    const px = Math.cos(rayAng) * t - Math.sin(rayAng) * side;
+    const pz = Math.sin(rayAng) * t + Math.cos(rayAng) * side;
+    if (Math.hypot(px - POND_POS.x, pz - POND_POS.z) < POND_POS.r + 16) continue;
+    pinePositions.push({ x: px, y: getTerrainHeight(px, pz), z: pz, s: 1.05 + rand() * 0.55 });
   }
-  const pTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.56, 3.8, 7), barkMat, pinePositions.length);
+  const pTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.44, 3.6, 7), barkMat, pinePositions.length);
   const pineMat = new THREE.MeshLambertMaterial({ color: 0x223822 });
-  const pC1 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.8, 7.2, 7), pineMat, pinePositions.length);
-  const pC2 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 5.8, 7), new THREE.MeshLambertMaterial({ color: 0x2c4728 }), pinePositions.length);
+  const pC1 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 6.2, 7), pineMat, pinePositions.length);
+  const pC2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.65, 5.0, 7), new THREE.MeshLambertMaterial({ color: 0x2c4728 }), pinePositions.length);
   pinePositions.forEach((p, idx) => {
-    dummy.position.set(p.x, p.y + 1.9 * p.s, p.z); dummy.rotation.set(0, idx, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix();
+    dummy.position.set(p.x, p.y + 1.8 * p.s, p.z); dummy.rotation.set(0, idx, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix();
     pTrunk.setMatrixAt(idx, dummy.matrix);
-    dummy.position.set(p.x, p.y + 5.8 * p.s, p.z); dummy.updateMatrix(); pC1.setMatrixAt(idx, dummy.matrix);
-    dummy.position.set(p.x, p.y + 9.0 * p.s, p.z); dummy.updateMatrix(); pC2.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(p.x, p.y + 5.2 * p.s, p.z); dummy.updateMatrix(); pC1.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(p.x, p.y + 8.0 * p.s, p.z); dummy.updateMatrix(); pC2.setMatrixAt(idx, dummy.matrix);
   });
   pTrunk.instanceMatrix.needsUpdate = pC1.instanceMatrix.needsUpdate = pC2.instanceMatrix.needsUpdate = true;
   scene.add(pTrunk, pC1, pC2);
