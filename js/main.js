@@ -1,11 +1,14 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { SoundFX } from './audio.js';
+import { createBasketTexture } from './textures.js';
 import {
   buildWorld,
   getTerrainHeight,
   getZoneName,
   FRUIT_DEFS,
   MARKET_POS,
+  GOLD_PEAK_POS,
+  PEACH_RIDGE_POS,
   PLAY_RADIUS,
   POND_POS,
   WATER_LEVEL,
@@ -199,23 +202,26 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.FogExp2(0xc4e8f7, 0.0085);
+scene.background = new THREE.Color(0x88cdf2);
+scene.fog = new THREE.FogExp2(0xe2f0e8, 0.004);
 
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 260);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.12, 460);
+camera.up.set(0, 1, 0);
+camera.rotation.order = 'YXZ';
+const _camEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 scene.add(camera);
 
-// Lighting
-const hemiLight = new THREE.HemisphereLight(0xdff5ff, 0x5c8540, 0.95);
+// Lighting (warm sunlight + cool sky fill + subtle back rim)
+const hemiLight = new THREE.HemisphereLight(0xdff5ff, 0x56823a, 1.05);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff5d6, 1.55);
-sunLight.position.set(55, 72, 42);
+const sunLight = new THREE.DirectionalLight(0xfff4d0, 1.65);
+sunLight.position.set(65, 78, 52);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(isTouchDevice ? 1024 : 2048, isTouchDevice ? 1024 : 2048);
 sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 210;
-const d = 88;
+sunLight.shadow.camera.far = 220;
+const d = 78;
 sunLight.shadow.camera.left = -d;
 sunLight.shadow.camera.right = d;
 sunLight.shadow.camera.top = d;
@@ -223,13 +229,9 @@ sunLight.shadow.camera.bottom = -d;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
-// Visible sun disc in sky
-const sunDisc = new THREE.Mesh(
-  new THREE.SphereGeometry(5.5, 16, 12),
-  new THREE.MeshBasicMaterial({ color: 0xfff59d })
-);
-sunDisc.position.set(95, 86, 70);
-scene.add(sunDisc);
+const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.32);
+fillLight.position.set(-55, 35, -45);
+scene.add(fillLight);
 
 // Build World
 const world = buildWorld(scene);
@@ -265,12 +267,12 @@ thumb.rotation.y = 0.6;
 handGroup.add(thumb);
 fpGroup.add(handGroup);
 
-// Left basket
+// Left basket (woven procedural texture)
 const basketGroup = new THREE.Group();
 basketGroup.position.set(-0.56, -0.5, -0.78);
 const basketBase = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.24, 0.18, 0.26, 10),
-  new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.9 })
+  new THREE.CylinderGeometry(0.24, 0.18, 0.26, 12),
+  new THREE.MeshStandardMaterial({ map: createBasketTexture(), roughness: 0.88 })
 );
 basketGroup.add(basketBase);
 const basketRim = new THREE.Mesh(
@@ -287,8 +289,17 @@ const basketHandle = new THREE.Mesh(
 basketHandle.position.y = 0.12;
 basketGroup.add(basketHandle);
 
+// Recessed dark interior liner so basket reads as hollow
+const basketInner = new THREE.Mesh(
+  new THREE.CircleGeometry(0.225, 16),
+  new THREE.MeshStandardMaterial({ color: 0x452208, roughness: 0.98 })
+);
+basketInner.rotation.x = -Math.PI / 2;
+basketInner.position.y = 0.132;
+basketGroup.add(basketInner);
+
 const basketFruitsGroup = new THREE.Group();
-basketFruitsGroup.position.y = 0.11;
+basketFruitsGroup.position.y = 0.145;
 basketGroup.add(basketFruitsGroup);
 fpGroup.add(basketGroup);
 
@@ -996,25 +1007,25 @@ function drawMinimap() {
   mmCtx.fillRect(0, 0, s, s);
 
   // Peach ridge tint (north)
-  mmCtx.fillStyle = 'rgba(244, 143, 177, 0.35)';
+  mmCtx.fillStyle = 'rgba(244, 143, 177, 0.36)';
   mmCtx.beginPath();
-  mmCtx.arc(cx + 8 * scale, cy - 56 * scale, 32 * scale, 0, Math.PI * 2);
+  mmCtx.arc(cx + PEACH_RIDGE_POS.x * scale, cy + PEACH_RIDGE_POS.z * scale, 48 * scale, 0, Math.PI * 2);
   mmCtx.fill();
 
   // Golden peak tint (east)
-  mmCtx.fillStyle = 'rgba(250, 204, 21, 0.42)';
+  mmCtx.fillStyle = 'rgba(250, 204, 21, 0.44)';
   mmCtx.beginPath();
-  mmCtx.arc(cx + 62 * scale, cy - 6 * scale, 24 * scale, 0, Math.PI * 2);
+  mmCtx.arc(cx + GOLD_PEAK_POS.x * scale, cy + GOLD_PEAK_POS.z * scale, 38 * scale, 0, Math.PI * 2);
   mmCtx.fill();
 
   // Cross dirt paths
   mmCtx.strokeStyle = 'rgba(217, 185, 130, 0.72)';
-  mmCtx.lineWidth = 3.5;
+  mmCtx.lineWidth = 3;
   mmCtx.beginPath();
-  mmCtx.moveTo(cx, cy - 64 * scale);
-  mmCtx.lineTo(cx, cy + 60 * scale);
-  mmCtx.moveTo(cx - 62 * scale, cy - 2 * scale);
-  mmCtx.lineTo(cx + 62 * scale, cy - 2 * scale);
+  mmCtx.moveTo(cx, cy - 115 * scale);
+  mmCtx.lineTo(cx, cy + 110 * scale);
+  mmCtx.moveTo(cx - 112 * scale, cy - 2 * scale);
+  mmCtx.lineTo(cx + 112 * scale, cy - 2 * scale);
   mmCtx.stroke();
 
   // Pond
@@ -1089,14 +1100,38 @@ function updateWorldAmbient(dt, elapsed) {
   world.market.beacon.rotation.y += dt * 0.7;
   world.market.ring.scale.setScalar(1 + Math.sin(elapsed * 3) * 0.04);
 
-  // Clouds drift
+  // Clouds drift across the huge valley
   for (const c of world.clouds) {
     c.mesh.position.x += c.speed * dt;
-    if (c.mesh.position.x > 130) c.mesh.position.x = -130;
+    if (c.mesh.position.x > 210) c.mesh.position.x = -210;
   }
 
-  // Pond water shimmer
+  // Pond water shimmer + gentle scrolling ripples
   world.water.position.y = WATER_LEVEL + Math.sin(elapsed * 1.4) * 0.035;
+  if (world.waterTex) {
+    world.waterTex.offset.x = (elapsed * 0.025) % 1;
+    world.waterTex.offset.y = (elapsed * 0.015) % 1;
+  }
+
+  // Soaring birds
+  if (world.birds) {
+    for (const bird of world.birds) {
+      const a = elapsed * bird.speed + bird.phase;
+      const nx = Math.cos(a) * bird.radius;
+      const nz = Math.sin(a) * bird.radius;
+      bird.mesh.position.set(nx, bird.height + Math.sin(a * 3) * 1.5, nz);
+      bird.mesh.rotation.y = -a;
+      const flap = Math.sin(elapsed * 6.5 + bird.phase) * 0.45;
+      bird.wl.rotation.z = flap;
+      bird.wr.rotation.z = -flap;
+    }
+  }
+
+  // Floating sunlit pollen motes
+  if (world.motes) {
+    world.motes.rotation.y = elapsed * 0.012;
+    world.motes.position.y = Math.sin(elapsed * 0.45) * 0.6;
+  }
 
   // Butterflies flutter
   for (const b of world.butterflies) {
@@ -1302,12 +1337,12 @@ function updatePlayer(dt, elapsed) {
   }
   const bobY = moving ? Math.sin(player.bobPhase) * 0.065 : 0;
 
-  // Camera placement (1st or 3rd person)
+  // Camera placement (1st or 3rd person) — ALWAYS strictly zero roll so horizon is perfectly level!
+  camera.up.set(0, 1, 0);
   if (!thirdPerson) {
     camera.position.set(player.pos.x, player.pos.y + player.eyeHeight + bobY, player.pos.z);
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = player.yaw;
-    camera.rotation.x = player.pitch;
+    _camEuler.set(player.pitch, player.yaw, 0, 'YXZ');
+    camera.quaternion.setFromEuler(_camEuler);
   } else {
     avatar.position.copy(player.pos);
     avatar.rotation.y = player.yaw;
@@ -1320,14 +1355,19 @@ function updatePlayer(dt, elapsed) {
 
     const camDist = 6.2;
     const targetCam = new THREE.Vector3(
-      player.pos.x + Math.sin(player.yaw) * camDist * Math.cos(player.pitch * 0.6),
-      player.pos.y + 3.2 - Math.sin(player.pitch) * 3.0,
-      player.pos.z + Math.cos(player.yaw) * camDist * Math.cos(player.pitch * 0.6)
+      player.pos.x + Math.sin(player.yaw) * camDist * Math.cos(player.pitch * 0.5),
+      player.pos.y + 3.0 - Math.sin(player.pitch) * 2.6,
+      player.pos.z + Math.cos(player.yaw) * camDist * Math.cos(player.pitch * 0.5)
     );
     const minY = getTerrainHeight(targetCam.x, targetCam.z) + 1.0;
     if (targetCam.y < minY) targetCam.y = minY;
     camera.position.lerp(targetCam, Math.min(1, dt * 12));
     camera.lookAt(player.pos.x, player.pos.y + 1.65, player.pos.z);
+  }
+
+  // Keep sky dome centered on camera so horizon never tilts or clips
+  if (world.skyDome) {
+    world.skyDome.position.copy(camera.position);
   }
 
   // First-person hand grab animation
@@ -1409,9 +1449,11 @@ function animate(now) {
 
   if (gameState === 'start') {
     // Cinematic slow orbit around the sunlit orchard & village!
-    const a = elapsed * 0.14;
-    camera.position.set(Math.cos(a) * 34, 16 + Math.sin(a * 0.7) * 3, Math.sin(a) * 34 - 4);
-    camera.lookAt(0, 3.2, -8);
+    const a = elapsed * 0.12;
+    camera.up.set(0, 1, 0);
+    camera.position.set(Math.cos(a) * 44, 17 + Math.sin(a * 0.6) * 2.5, Math.sin(a) * 44 - 4);
+    camera.lookAt(0, 3.8, -8);
+    if (world.skyDome) world.skyDome.position.copy(camera.position);
   } else if (gameState === 'playing') {
     updatePlayer(dt, elapsed);
     updateBees(dt, elapsed);
