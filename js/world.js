@@ -31,45 +31,42 @@ import {
   applyHeightFog,
 } from './textures.js';
 
-export const WORLD_SIZE = 720;
+export const WORLD_SIZE = 12800;
 export const WORLD_HALF = WORLD_SIZE / 2;
-export const PLAY_RADIUS = 292;
+export const PLAY_RADIUS = 5400;
 
 export const MARKET_POS = new THREE.Vector3(-14.5, 0, -9.5);
 export const WORKSHOP_POS = new THREE.Vector3(14.5, 0, -9.5);
 export const FOUNTAIN_POS = new THREE.Vector3(0, 0, 5.5);
 export const VEHICLE_SPAWN = new THREE.Vector3(9.5, 0, 6.2);
-export const POND_POS = { x: 0, z: 112, r: 40 };
+export const POND_POS = { x: 0, z: 540, r: 95 };
 export const WATER_LEVEL = -0.38;
 
-// Closer, interconnected walkable/drivable orchards forming a scenic estate loop!
-// Elma <-> Village <-> Portakal, plus direct scenic lanes Elma <-> Armut <-> Portakal!
+// 500x LARGER ORCHARDS: r = 72 * sqrt(500) ≈ 1,610m (8.14 km² EACH = 500.02× old area!)
+// Generous open rolling valleys between all three orchards & central village courtyard!
 export const ORCHARDS = {
   apple: {
     id: 'apple',
     name: 'Elma Bahçesi',
-    x: -108,
-    z: -22,
-    r: 72,
-    gateFromVillage: { x: -36, z: -12 },
+    x: -2050,
+    z: -150,
+    r: 1610,
     accent: 0x992420,
   },
   pear: {
     id: 'pear',
     name: 'Armut Bahçesi',
     x: 0,
-    z: -138,
-    r: 72,
-    gateFromVillage: { x: 0, z: -66 },
+    z: -3350,
+    r: 1610,
     accent: 0x6c8028,
   },
   orange: {
     id: 'orange',
     name: 'Portakal Bahçesi',
-    x: 108,
-    z: -22,
-    r: 72,
-    gateFromVillage: { x: 36, z: -12 },
+    x: 2050,
+    z: -150,
+    r: 1610,
     accent: 0xc25b14,
   },
 };
@@ -88,6 +85,14 @@ function seededRandom(seed) {
   };
 }
 
+// Fast deterministic integer hash for infinite-scale chunk streaming (returns [0, 1))
+function hash2D(ix, iz, salt = 0) {
+  let h = (Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + Math.imul(salt, 2246822519)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h = h ^ (h >>> 16);
+  return (h >>> 0) / 4294967296;
+}
+
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
@@ -102,89 +107,90 @@ function distToSegment(x, z, ax, az, bx, bz) {
   return Math.hypot(x - (ax + t * vx), z - (az + t * vz));
 }
 
-// Scenic interconnected estate road network connecting village and all 3 orchards directly!
+// Grand interconnected estate boulevard network across the 12.8 km × 12.8 km valley!
 export const ROAD_SEGMENTS = [
   // Village -> Elma orchard core
-  [0, 0, -108, -22],
+  [0, 0, -2050, -150],
   // Village -> Armut orchard core
-  [0, 0, 0, -138],
+  [0, 0, 0, -3350],
   // Village -> Portakal orchard core
-  [0, 0, 108, -22],
-  // Direct scenic lane: Elma <-> Armut!
-  [-108, -22, 0, -138],
-  // Direct scenic lane: Armut <-> Portakal!
-  [0, -138, 108, -22],
+  [0, 0, 2050, -150],
+  // Direct highway: Elma <-> Armut
+  [-2050, -150, 0, -3350],
+  // Direct highway: Armut <-> Portakal
+  [0, -3350, 2050, -150],
   // Village -> Southern Pond
-  [0, 6, 0, 76],
-  // Scenic southern lakeside loop connecting Elma <-> Pond <-> Portakal
-  [-108, -22, -62, 76],
-  [-62, 76, 0, 76],
-  [0, 76, 62, 76],
-  [62, 76, 108, -22],
+  [0, 6, 0, 448],
+  // Scenic southern lakeside boulevard connecting Elma <-> Pond <-> Portakal
+  [-2050, -150, -520, 445],
+  [-520, 445, 0, 445],
+  [0, 445, 520, 445],
+  [520, 445, 2050, -150],
 ];
 
 export function isOnPath(x, z, pad = 0) {
-  if (Math.hypot(x, z) < 23 + pad) return true;
+  if (Math.hypot(x, z) < 25 + pad) return true;
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
-    if (distToSegment(x, z, ax, az, bx, bz) < 4.6 + pad) return true;
+    if (distToSegment(x, z, ax, az, bx, bz) < 6.8 + pad) return true;
   }
   return false;
 }
 
 function getPathBlend(x, z, noise = 0) {
-  let minD = Math.max(0, Math.hypot(x, z) - 22.5);
+  let minD = Math.max(0, Math.hypot(x, z) - 24.0);
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
-    const d = distToSegment(x, z, ax, az, bx, bz) - 4.0;
+    const d = distToSegment(x, z, ax, az, bx, bz) - 6.0;
     if (d < minD) minD = d;
   }
-  return 1.0 - smoothstep(-0.6, 5.2, minD + noise * 2.4);
+  return 1.0 - smoothstep(-0.8, 7.6, minD + noise * 2.8);
 }
 
 export function getTerrainHeight(x, z) {
   const distCenter = Math.hypot(x, z);
-  const plazaBlend = smoothstep(26, 52, distCenter);
+  const plazaBlend = smoothstep(28, 68, distCenter);
 
   let h =
-    Math.sin(x * 0.013) * Math.cos(z * 0.0125) * 3.1 +
-    Math.sin(x * 0.031 + 0.8) * Math.sin(z * 0.028 - 0.5) * 1.1;
+    Math.sin(x * 0.0048) * Math.cos(z * 0.0045) * 9.5 +
+    Math.sin(x * 0.012 + 0.8) * Math.sin(z * 0.011 - 0.5) * 3.4 +
+    Math.cos(x * 0.029 - 0.4) * Math.sin(z * 0.026 + 0.3) * 0.85;
   h *= plazaBlend;
 
-  // Gentle flattening along road corridors for buttery-smooth vehicle driving
+  // Gentle flattening along boulevard corridors for silky-smooth high-speed driving
   let roadFlat = 1.0;
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
     const d = distToSegment(x, z, ax, az, bx, bz);
-    if (d < 12) roadFlat = Math.min(roadFlat, smoothstep(4.2, 12, d) * 0.65 + 0.35);
+    if (d < 20) roadFlat = Math.min(roadFlat, smoothstep(6.2, 20, d) * 0.72 + 0.28);
   }
   h *= roadFlat;
 
-  // Pond depression
+  // Southern lake basin depression
   const distPond = Math.hypot(x - POND_POS.x, z - POND_POS.z);
-  if (distPond < POND_POS.r + 20) {
-    const t = 1 - smoothstep(POND_POS.r - 6, POND_POS.r + 18, distPond);
-    h = h * (1 - t) - 2.6 * t;
+  if (distPond < POND_POS.r + 36) {
+    const t = 1 - smoothstep(POND_POS.r - 10, POND_POS.r + 32, distPond);
+    h = h * (1 - t) - 3.6 * t;
   }
 
-  // Realistic rolling valley perimeter hills
-  if (distCenter > PLAY_RADIUS - 14) {
-    const rimT = smoothstep(PLAY_RADIUS - 14, PLAY_RADIUS + 68, distCenter);
+  // Grand mountain range ringing the 12.8 km valley
+  if (distCenter > PLAY_RADIUS - 80) {
+    const rimT = smoothstep(PLAY_RADIUS - 80, PLAY_RADIUS + 540, distCenter);
     const ang = Math.atan2(z, x);
     const ridge =
       0.72 +
-      0.22 * Math.sin(ang * 5.0 + 0.5) +
+      0.24 * Math.sin(ang * 5.0 + 0.5) +
       0.16 * Math.sin(ang * 9.0 - 0.8) +
-      0.1 * Math.cos(ang * 13.0 + 0.3);
-    h = h * (1 - rimT * 0.3) + rimT * 46 * ridge;
+      0.12 * Math.cos(ang * 13.0 + 0.3);
+    h = h * (1 - rimT * 0.35) + rimT * 260 * ridge;
   }
 
   return h;
 }
 
 export function getZoneName(x, z) {
-  if (Math.hypot(x, z) < 28) return 'Köy Meydanı';
-  if (Math.hypot(x - POND_POS.x, z - POND_POS.z) < POND_POS.r + 14) return 'Göl Kenarı';
-  if (Math.hypot(x - ORCHARDS.apple.x, z - ORCHARDS.apple.z) < ORCHARDS.apple.r + 6) return 'Elma Bahçesi';
-  if (Math.hypot(x - ORCHARDS.pear.x, z - ORCHARDS.pear.z) < ORCHARDS.pear.r + 6) return 'Armut Bahçesi';
-  if (Math.hypot(x - ORCHARDS.orange.x, z - ORCHARDS.orange.z) < ORCHARDS.orange.r + 6) return 'Portakal Bahçesi';
+  if (Math.hypot(x, z) < 32) return 'Köy Meydanı';
+  if (Math.hypot(x - POND_POS.x, z - POND_POS.z) < POND_POS.r + 22) return 'Göl Kenarı';
+  if (Math.hypot(x - ORCHARDS.apple.x, z - ORCHARDS.apple.z) < ORCHARDS.apple.r + 12) return 'Elma Bahçesi';
+  if (Math.hypot(x - ORCHARDS.pear.x, z - ORCHARDS.pear.z) < ORCHARDS.pear.r + 12) return 'Armut Bahçesi';
+  if (Math.hypot(x - ORCHARDS.orange.x, z - ORCHARDS.orange.z) < ORCHARDS.orange.r + 12) return 'Portakal Bahçesi';
   return 'Vadi Yolu';
 }
 
@@ -238,14 +244,19 @@ function createGnarledTrunkGeo() {
 export function buildWorld(scene) {
   const rand = seededRandom(20261229);
   const colliders = [];
-  const trees = []; // Every fruit tree: normal (100 fruits) or giant (500 fruits)
+  const staticColliders = [];
+  const trees = []; // Active proximity-streamed fruit trees (100 normal / 500 giant)
+  const treeStates = new Map(); // Persistent state map for picked/regrowing trees across 500x orchards
   const gateBarriers = { pear: [], orange: [] };
   const gateVisuals = { pear: [], orange: [] };
+  const cloudsGroup = new THREE.Group();
+  scene.add(cloudsGroup);
   const animated = {
     waterMat: null,
     waterfallTex: null,
     windmillBlades: [],
     clouds: [],
+    cloudsGroup,
     birds: [],
     butterflies: [],
     fireflies: null,
@@ -416,65 +427,106 @@ export function buildWorld(scene) {
     animated.lanternHalos.push({ sprite: sp, baseScale: scale, phase: rand() * 6.28 });
   }
 
-  // 2. High-Detail Natural Terrain Mesh with Noise-Blended Splatting & Height Fog!
-  const terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 128, 128);
-  terrainGeo.rotateX(-Math.PI / 2);
-  const pos = terrainGeo.attributes.position;
-  const colors = new Float32Array(pos.count * 3);
+  // 2. Sliding High-Res Local Terrain + Vast 14.4 km Horizon Skirt (World-Anchored UVs!)
+  grassTex.repeat.set(1, 1);
+  const grassNormal = createNormalFromTexture(grassTex, 1.5);
+  grassNormal.repeat.set(1, 1);
   const cGrass = new THREE.Color();
   const cDirt = new THREE.Color();
   const cShore = new THREE.Color(0.45, 0.39, 0.28);
   const cHill = new THREE.Color();
   const cOut = new THREE.Color();
 
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    const y = getTerrainHeight(x, z);
-    pos.setY(i, y);
+  function writeTerrainVertexData(geo, cx, cz, yBias = 0) {
+    const p = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    let colAttr = geo.attributes.color;
+    if (!colAttr) {
+      colAttr = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3);
+      geo.setAttribute('color', colAttr);
+    }
+    const colors = colAttr.array;
 
-    const distPond = Math.hypot(x - POND_POS.x, z - POND_POS.z);
-    const distC = Math.hypot(x, z);
-    const n1 = Math.sin(x * 0.045) * Math.cos(z * 0.045);
-    const n2 = Math.sin((x + z) * 0.022 + 0.7) * Math.cos((x - z) * 0.031);
-    const n = (n1 * 0.6 + n2 * 0.4);
+    for (let i = 0; i < p.count; i++) {
+      const lx = p.getX(i);
+      const lz = p.getZ(i);
+      const wx = lx + cx;
+      const wz = lz + cz;
+      const y = getTerrainHeight(wx, wz) + yBias;
+      p.setY(i, y);
+      uv.setXY(i, wx * 0.1, wz * 0.1);
 
-    // Base Anatolian olive meadow
-    cGrass.setRGB(0.37 + n * 0.055, 0.46 + n * 0.055, 0.24 + n * 0.035);
-    // Warm compacted limestone dirt road
-    cDirt.setRGB(0.56 + n * 0.045, 0.46 + n * 0.035, 0.33 + n * 0.025);
+      const distPond = Math.hypot(wx - POND_POS.x, wz - POND_POS.z);
+      const distC = Math.hypot(wx, wz);
+      const n1 = Math.sin(wx * 0.019) * Math.cos(wz * 0.019);
+      const n2 = Math.sin((wx + wz) * 0.0085 + 0.7) * Math.cos((wx - wz) * 0.013);
+      const n = n1 * 0.6 + n2 * 0.4;
 
-    const pathW = getPathBlend(x, z, n);
-    cOut.copy(cGrass).lerp(cDirt, pathW);
+      // Base Anatolian olive meadow
+      cGrass.setRGB(0.37 + n * 0.055, 0.46 + n * 0.055, 0.24 + n * 0.035);
+      // Warm compacted limestone dirt road
+      cDirt.setRGB(0.56 + n * 0.045, 0.46 + n * 0.035, 0.33 + n * 0.025);
 
-    // Wet shoreline gravel & mossy blend near pond
-    const shoreW = 1.0 - smoothstep(POND_POS.r - 1.5, POND_POS.r + 7.5, distPond + n * 2.0);
-    cOut.lerp(cShore, shoreW);
+      const pathW = getPathBlend(wx, wz, n);
+      cOut.copy(cGrass).lerp(cDirt, pathW);
 
-    // Distant rocky wooded ridges
-    const hillW = smoothstep(PLAY_RADIUS - 12, PLAY_RADIUS + 42, distC);
-    const rockHint = smoothstep(14, 34, y);
-    cHill.setRGB(0.32 + n * 0.04 + rockHint * 0.14, 0.37 + n * 0.04 + rockHint * 0.09, 0.25 + n * 0.03 + rockHint * 0.11);
-    cOut.lerp(cHill, hillW);
+      // Wet shoreline gravel & mossy blend near lake
+      const shoreW = 1.0 - smoothstep(POND_POS.r - 3.0, POND_POS.r + 16.0, distPond + n * 3.0);
+      cOut.lerp(cShore, shoreW);
 
-    colors[i * 3] = cOut.r;
-    colors[i * 3 + 1] = cOut.g;
-    colors[i * 3 + 2] = cOut.b;
+      // Distant rocky wooded mountain ridges
+      const hillW = smoothstep(PLAY_RADIUS - 120, PLAY_RADIUS + 340, distC);
+      const rockHint = smoothstep(32, 110, y);
+      cHill.setRGB(0.32 + n * 0.04 + rockHint * 0.16, 0.37 + n * 0.04 + rockHint * 0.11, 0.25 + n * 0.03 + rockHint * 0.13);
+      cOut.lerp(cHill, hillW);
+
+      colors[i * 3] = cOut.r;
+      colors[i * 3 + 1] = cOut.g;
+      colors[i * 3 + 2] = cOut.b;
+    }
+    p.needsUpdate = true;
+    uv.needsUpdate = true;
+    colAttr.needsUpdate = true;
+    geo.computeVertexNormals();
   }
-  terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  terrainGeo.computeVertexNormals();
 
   const terrainMat = applyHeightFog(new THREE.MeshStandardMaterial({
     map: grassTex,
-    normalMap: createNormalFromTexture(grassTex, 1.5),
+    normalMap: grassNormal,
     normalScale: new THREE.Vector2(0.45, 0.45),
     roughness: 0.94,
     metalness: 0.0,
     vertexColors: true,
-  }), 0xcf936e, 0.0024);
-  const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+  }), 0xcf936e, 0.0014);
+
+  // Outer world skirt covering the full 14.4 km × 14.4 km mountain valley
+  const skirtGeo = new THREE.PlaneGeometry(14400, 14400, 80, 80);
+  skirtGeo.rotateX(-Math.PI / 2);
+  writeTerrainVertexData(skirtGeo, 0, 0, -2.4);
+  const skirtMesh = new THREE.Mesh(skirtGeo, terrainMat);
+  scene.add(skirtMesh);
+
+  // High-resolution sliding local terrain patch (10m vertex resolution!)
+  const LOCAL_TERRAIN_SIZE = 1120;
+  const localTerrainGeo = new THREE.PlaneGeometry(LOCAL_TERRAIN_SIZE, LOCAL_TERRAIN_SIZE, 112, 112);
+  localTerrainGeo.rotateX(-Math.PI / 2);
+  const terrain = new THREE.Mesh(localTerrainGeo, terrainMat);
   terrain.receiveShadow = true;
+  terrain.frustumCulled = false;
   scene.add(terrain);
+
+  let lastTerrainCX = 1e9;
+  let lastTerrainCZ = 1e9;
+  function updateLocalTerrain(px, pz) {
+    const sx = Math.round(px / 64) * 64;
+    const sz = Math.round(pz / 64) * 64;
+    if (sx === lastTerrainCX && sz === lastTerrainCZ) return;
+    lastTerrainCX = sx;
+    lastTerrainCZ = sz;
+    terrain.position.set(sx, 0, sz);
+    writeTerrainVertexData(localTerrainGeo, sx, sz, 0);
+  }
+  updateLocalTerrain(0, 0);
 
   // 3. Courtyard Cobblestones (PBR Normal + Roughness!) + Dressed Stone Curb + Lantern Posts + Props
   const plaza = new THREE.Mesh(
@@ -531,31 +583,20 @@ export function buildWorld(scene) {
     scene.add(c);
   });
 
-  // Natural Meadow Wildflowers (instanced swaying cream, buttercup & lavender blossoms)
+  // Natural Meadow Wildflowers (pre-allocated pool recentered around player in updateStreaming!)
   const flGeo = new THREE.SphereGeometry(0.16, 6, 5);
   const flMat = applyWindSway(new THREE.MeshLambertMaterial({ color: 0xffffff }), 0.08, 1.9, 0.2);
   const flColors = [0xf4ecd0, 0xe8c45e, 0xc3b4dc, 0xe8a490];
   const flCount = 380;
   const flInst = new THREE.InstancedMesh(flGeo, flMat, flCount);
+  flInst.frustumCulled = false;
+  flInst.count = 0;
   const flDummy = new THREE.Object3D();
   const flCol = new THREE.Color();
   for (let i = 0; i < flCount; i++) {
-    const a = rand() * Math.PI * 2;
-    const rr = 26 + rand() * (PLAY_RADIUS - 38);
-    const fx = Math.cos(a) * rr;
-    const fz = Math.sin(a) * rr;
-    if (isOnPath(fx, fz, 0.8) || Math.hypot(fx - POND_POS.x, fz - POND_POS.z) < POND_POS.r + 3) {
-      flDummy.scale.setScalar(0);
-    } else {
-      flDummy.position.set(fx, getTerrainHeight(fx, fz) + 0.16, fz);
-      flDummy.scale.set(1.0 + rand() * 0.6, 0.65, 1.0 + rand() * 0.6);
-    }
-    flDummy.updateMatrix();
-    flInst.setMatrixAt(i, flDummy.matrix);
     flCol.setHex(flColors[i % flColors.length]);
     flInst.setColorAt(i, flCol);
   }
-  flInst.instanceMatrix.needsUpdate = true;
   if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
   scene.add(flInst);
 
@@ -726,7 +767,7 @@ export function buildWorld(scene) {
       animated.fountainSpray.push({ mesh: d, ang: (i / 16) * Math.PI * 2, phase: rand() });
     }
     scene.add(f);
-    colliders.push({ x: FOUNTAIN_POS.x, z: FOUNTAIN_POS.z, r: 2.75 });
+    staticColliders.push({ x: FOUNTAIN_POS.x, z: FOUNTAIN_POS.z, r: 2.75 });
   }
 
   // 6. Köy Pazarı (Realistic Timber Farm Market Pavilion — Auto-sell zone)
@@ -768,7 +809,7 @@ export function buildWorld(scene) {
     addLanternHalo(MARKET_POS.x + 0.6, my + 3.35, MARKET_POS.z + 1.2, 3.2);
 
     scene.add(g);
-    colliders.push({ x: MARKET_POS.x, z: MARKET_POS.z, r: 3.4 });
+    staticColliders.push({ x: MARKET_POS.x, z: MARKET_POS.z, r: 3.4 });
   }
 
   // 7. Geliştirme Kulübesi (Realistic Stone & Cedar Craft Workshop — ONLY place for upgrades!)
@@ -804,7 +845,7 @@ export function buildWorld(scene) {
     addLanternHalo(WORKSHOP_POS.x - 0.8, wy + 3.2, WORKSHOP_POS.z + 1.8, 3.6);
 
     scene.add(g);
-    colliders.push({ x: WORKSHOP_POS.x, z: WORKSHOP_POS.z, r: 3.4 });
+    staticColliders.push({ x: WORKSHOP_POS.x, z: WORKSHOP_POS.z, r: 3.4 });
   }
 
   // 8. Realistic Stone Estate Cottages (Timber-Framed, Reflective Mullion Windows, Steps & Ivy!) + Chimney Smoke
@@ -875,14 +916,14 @@ export function buildWorld(scene) {
       animated.smokePuffs.push({ sprite: sp, origin: chimWorld.clone(), age: s * 0.2, speed: 0.14 + rand() * 0.04 });
     }
     scene.add(g);
-    colliders.push({ x, z, r: 4.9 });
+    staticColliders.push({ x, z, r: 4.9 });
   }
   buildCottage(-24, 15, 0.65);
   buildCottage(24, 15, -0.65);
 
-  // Scenic Stone Windmill overlooking the orchards
+  // Scenic Stone Windmill overlooking the grand northern valley avenue
   {
-    const wx = -44, wz = -62;
+    const wx = -110, wz = -220;
     const wy = getTerrainHeight(wx, wz);
     const g = new THREE.Group();
     g.position.set(wx, wy, wz);
@@ -908,49 +949,49 @@ export function buildWorld(scene) {
     g.add(hub);
     animated.windmillBlades.push(hub);
     scene.add(g);
-    colliders.push({ x: wx, z: wz, r: 3.6 });
+    staticColliders.push({ x: wx, z: wz, r: 3.6 });
   }
 
-  // 9. Stone Estate Archways & Wrought-Iron Stage Gates (NO GARDEN SIGNBOARDS!)
-  // Gates guard Armut Bahçesi (until Stage 1 Elma cleared) & Portakal Bahçesi (until Stage 2 Armut cleared)
+  // 9. Grand Stone Estate Archways & Wrought-Iron Stage Gates (auto-aligned on every boulevard rim crossing!)
   function buildArchGate(x, z, yaw, lockedKey = null) {
     const y = getTerrainHeight(x, z);
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = yaw;
 
-    [-4.6, 4.6].forEach((px) => {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.78, 4.6, 12), stoneMat);
-      pillar.position.set(px, 2.3, 0); pillar.castShadow = true; pillar.receiveShadow = true; g.add(pillar);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.78, 0.35, 12), stoneMat);
-      cap.position.set(px, 4.72, 0); g.add(cap);
-      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd28a }));
-      lantern.position.set(px, 5.1, 0); g.add(lantern);
-      const lw = new THREE.Vector3(px, 5.1, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(new THREE.Vector3(x, y, z));
-      addLanternHalo(lw.x, lw.y, lw.z, 2.6);
+    const halfSpan = 6.4;
+    [-halfSpan, halfSpan].forEach((px) => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 5.2, 12), stoneMat);
+      pillar.position.set(px, 2.6, 0); pillar.castShadow = true; pillar.receiveShadow = true; g.add(pillar);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.9, 0.38, 12), stoneMat);
+      cap.position.set(px, 5.35, 0); g.add(cap);
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd28a }));
+      lantern.position.set(px, 5.75, 0); g.add(lantern);
+      const lw = new THREE.Vector3(px, 5.75, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(new THREE.Vector3(x, y, z));
+      addLanternHalo(lw.x, lw.y, lw.z, 3.1);
     });
 
-    // Overhead timber lintel beam (clean rustic architecture, zero text signboard!)
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 10.2, 10), darkWoodMat);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, halfSpan * 2 + 1.2, 10), darkWoodMat);
     beam.rotation.z = Math.PI / 2;
-    beam.position.set(0, 4.45, 0); beam.castShadow = true; g.add(beam);
+    beam.position.set(0, 5.05, 0); beam.castShadow = true; g.add(beam);
 
     if (lockedKey) {
-      // Swinging double wrought-iron estate gate leaves
+      const leafSpan = halfSpan - 0.65;
       const leftLeaf = new THREE.Group();
-      leftLeaf.position.set(-4.0, 0, 0);
+      leftLeaf.position.set(-leafSpan, 0, 0);
       const rightLeaf = new THREE.Group();
-      rightLeaf.position.set(4.0, 0, 0);
+      rightLeaf.position.set(leafSpan, 0, 0);
 
       const makeLeaf = (dir) => {
         const leaf = new THREE.Group();
-        [0.45, 1.55, 2.55].forEach((ry) => {
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.1, 0.08), ironMat);
-          bar.position.set(dir * 1.95, ry, 0); leaf.add(bar);
+        [0.45, 1.65, 2.8].forEach((ry) => {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(leafSpan - 0.1, 0.11, 0.09), ironMat);
+          bar.position.set(dir * (leafSpan * 0.5), ry, 0); leaf.add(bar);
         });
-        for (let i = 0; i <= 8; i++) {
-          const picket = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.75, 6), ironMat);
-          picket.position.set(dir * (0.2 + i * 0.45), 1.45, 0); leaf.add(picket);
+        const pickets = 11;
+        for (let i = 0; i <= pickets; i++) {
+          const picket = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 3.05, 6), ironMat);
+          picket.position.set(dir * (0.25 + (i / pickets) * (leafSpan - 0.4)), 1.55, 0); leaf.add(picket);
         }
         return leaf;
       };
@@ -959,138 +1000,117 @@ export function buildWorld(scene) {
       g.add(leftLeaf, rightLeaf);
 
       gateVisuals[lockedKey].push({ leftLeaf, rightLeaf, openProgress: 0 });
-      gateBarriers[lockedKey].push({ x, z, r: 4.8 });
+      gateBarriers[lockedKey].push({ x, z, r: halfSpan + 0.5 });
     }
 
     scene.add(g);
-    const pL = new THREE.Vector3(-4.6, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(new THREE.Vector3(x, 0, z));
-    const pR = new THREE.Vector3(4.6, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(new THREE.Vector3(x, 0, z));
-    colliders.push({ x: pL.x, z: pL.z, r: 0.9 }, { x: pR.x, z: pR.z, r: 0.9 });
+    const pL = new THREE.Vector3(-halfSpan, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(new THREE.Vector3(x, 0, z));
+    const pR = new THREE.Vector3(halfSpan, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(new THREE.Vector3(x, 0, z));
+    staticColliders.push({ x: pL.x, z: pL.z, r: 1.05 }, { x: pR.x, z: pR.z, r: 1.05 });
   }
 
-  // Open archway into Elma Bahçesi
-  buildArchGate(-35, -7, Math.atan2(108, 22) - Math.PI / 2, null);
-  // Stage-gated entrances into Armut Bahçesi (both from Village & from Elma lane!)
-  buildArchGate(0, -64, 0, 'pear');
-  buildArchGate(-54, -80, Math.atan2(116, 108), 'pear');
-  // Stage-gated entrances into Portakal Bahçesi (from Village, from Armut lane, & from lakeside loop!)
-  buildArchGate(35, -7, Math.atan2(-108, 22) + Math.PI / 2, 'orange');
-  buildArchGate(54, -80, -Math.atan2(116, 108), 'orange');
-  buildArchGate(78, 42, 0.72, 'orange');
+  function intersectSegmentCircle(ax, az, bx, bz, cx, cz, r) {
+    const dx = bx - ax, dz = bz - az;
+    const fx = ax - cx, fz = az - cz;
+    const A = dx * dx + dz * dz;
+    if (A < 1e-6) return [];
+    const B = 2 * (fx * dx + fz * dz);
+    const C = fx * fx + fz * fz - r * r;
+    const disc = B * B - 4 * A * C;
+    if (disc < 0) return [];
+    const sq = Math.sqrt(disc);
+    const out = [];
+    for (const t of [(-B - sq) / (2 * A), (-B + sq) / (2 * A)]) {
+      if (t > 0.001 && t < 0.999) {
+        out.push({ x: ax + t * dx, z: az + t * dz, yaw: Math.atan2(dx, dz) });
+      }
+    }
+    return out;
+  }
 
-  // 10. Continuous Rustic Dry-Stone Boundary Walls framing orchard meadows with clean open gaps along roads
-  const wallPostGeo = new THREE.BoxGeometry(5.08, 1.08, 0.56);
-  const wallTransforms = [];
+  const placedGates = [];
   Object.values(ORCHARDS).forEach((o) => {
-    const segs = 92;
-    for (let i = 0; i < segs; i++) {
-      const a = (i / segs) * Math.PI * 2;
-      const wx = o.x + Math.cos(a) * o.r;
-      const wz = o.z + Math.sin(a) * o.r;
-      if (isOnPath(wx, wz, 2.8)) continue;
-      wallTransforms.push({ x: wx, y: getTerrainHeight(wx, wz) + 0.48, z: wz, ry: -a + Math.PI / 2 });
+    const lockedKey = o.id === 'apple' ? null : o.id;
+    for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
+      const hits = intersectSegmentCircle(ax, az, bx, bz, o.x, o.z, o.r);
+      for (const h of hits) {
+        if (placedGates.some((g) => Math.hypot(g.x - h.x, g.z - h.z) < 25)) continue;
+        placedGates.push(h);
+        buildArchGate(h.x, h.z, h.yaw, lockedKey);
+      }
     }
   });
-  const wallInst = new THREE.InstancedMesh(wallPostGeo, stoneMat, wallTransforms.length);
+
+  // 10. Chunk-Streamed Dry-Stone Boundary Walls around all 30 km of combined orchard perimeter
+  const wallPostGeo = new THREE.BoxGeometry(10.2, 1.25, 0.72);
+  const MAX_WALL_INST = 380;
+  const wallInst = new THREE.InstancedMesh(wallPostGeo, stoneMat, MAX_WALL_INST);
   wallInst.castShadow = true;
   wallInst.receiveShadow = true;
-  const dummy = new THREE.Object3D();
-  wallTransforms.forEach((w, idx) => {
-    dummy.position.set(w.x, w.y, w.z);
-    dummy.rotation.set(0, w.ry, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    wallInst.setMatrixAt(idx, dummy.matrix);
-  });
-  wallInst.instanceMatrix.needsUpdate = true;
+  wallInst.frustumCulled = false;
+  wallInst.count = 0;
   scene.add(wallInst);
 
-  // 11. REALISTIC ORCHARD TREES — Normal Trees (100 Fruits Each) & Giant Ancient Trees (500 Fruits Each)!
-  // Each orchard: 108 Normal Trees (10,800 fruits) + 16 Giant Ancient Trees (8,000 fruits) = 18,800 fruits/orchard!
+  const dummy = new THREE.Object3D();
+  function updateNearbyWalls(px, pz) {
+    let wi = 0;
+    Object.values(ORCHARDS).forEach((o) => {
+      const distCenter = Math.hypot(px - o.x, pz - o.z);
+      if (Math.abs(distCenter - o.r) > 480) return;
+      const centerAng = Math.atan2(pz - o.z, px - o.x);
+      const step = 9.9 / o.r;
+      const halfArc = 0.28;
+      const steps = Math.floor((halfArc * 2) / step);
+      for (let i = 0; i <= steps; i++) {
+        if (wi >= MAX_WALL_INST) break;
+        const a = centerAng - halfArc + i * step;
+        const wx = o.x + Math.cos(a) * o.r;
+        const wz = o.z + Math.sin(a) * o.r;
+        if (isOnPath(wx, wz, 5.2)) continue;
+        dummy.position.set(wx, getTerrainHeight(wx, wz) + 0.56, wz);
+        dummy.rotation.set(0, -a + Math.PI / 2, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        wallInst.setMatrixAt(wi++, dummy.matrix);
+      }
+    });
+    wallInst.count = wi;
+    wallInst.instanceMatrix.needsUpdate = true;
+  }
+
+  // 11. INFINITE-SCALE 500x CHUNK-STREAMED ORCHARDS!
+  // Each orchard: r = 1,610m (8.14 km² = 500.02× old area!)
+  // Cell size 11.45m => ~59,000+ real trees/orchard (~178,000+ real harvestable trees total!)
+  // Normal trees = 100 fruits, Giant ancient trees = 500 fruits!
+  // Proximity-streamed at 175m (detailed) + 540m (distant canopy horizon LOD) at 60 FPS!
+  const CELL_SIZE = 11.45;
+  const TREE_STREAM_RADIUS = 175;
+  const LOD_STREAM_RADIUS = 540;
+  const LOD_STEP = CELL_SIZE * 2;
+  const MAX_TREE_INST = 960;
+  const MAX_LOD_INST = 2200;
+
   const trunkGeo = createGnarledTrunkGeo();
   const limbGeo = new THREE.CylinderGeometry(0.08, 0.17, 2.35, 7);
-  const crownCoreGeo = new THREE.SphereGeometry(1.0, 12, 9);
+  const crownCoreGeo = new THREE.SphereGeometry(1.0, 11, 8);
   const leafCardGeo = new THREE.PlaneGeometry(3.15, 3.15);
   const aoGeo = new THREE.PlaneGeometry(1, 1);
   aoGeo.rotateX(-Math.PI / 2);
 
-  const treeSpecsByType = { apple: [], pear: [], orange: [] };
-
-  function populateOrchard(o, normalCount, giantCount) {
-    const placed = [];
-    const tryPlace = (isGiant) => {
-      const minSpacing = isGiant ? 12.8 : 7.8;
-      for (let attempt = 0; attempt < 110; attempt++) {
-        const ang = rand() * Math.PI * 2;
-        const rad = Math.sqrt(rand()) * (o.r - (isGiant ? 10 : 5.5));
-        const tx = o.x + Math.cos(ang) * rad;
-        const tz = o.z + Math.sin(ang) * rad;
-        if (isOnPath(tx, tz, isGiant ? 4.8 : 2.8)) continue;
-        if (placed.some((p) => Math.hypot(p.x - tx, p.z - tz) < (p.isGiant || isGiant ? minSpacing : 7.6))) continue;
-        const ty = getTerrainHeight(tx, tz);
-        const scale = isGiant ? (1.85 + rand() * 0.25) : (0.95 + rand() * 0.22);
-        const spec = { x: tx, y: ty, z: tz, scale, rot: rand() * Math.PI * 2, isGiant, type: o.id };
-        placed.push(spec);
-        treeSpecsByType[o.id].push(spec);
-        colliders.push({ x: tx, z: tz, r: isGiant ? 1.3 : 0.68 });
-        return true;
-      }
-      return false;
-    };
-
-    for (let i = 0; i < giantCount; i++) tryPlace(true);
-    for (let i = 0; i < normalCount; i++) tryPlace(false);
-  }
-
-  populateOrchard(ORCHARDS.apple, 108, 16);
-  populateOrchard(ORCHARDS.pear, 108, 16);
-  populateOrchard(ORCHARDS.orange, 108, 16);
-
-  const allTreeSpecs = [...treeSpecsByType.apple, ...treeSpecsByType.pear, ...treeSpecsByType.orange];
-
-  // Instanced trunks, spreading branches, AO discs, organic canopies, and cutout botanical leaf sprays
-  const trunkInst = new THREE.InstancedMesh(trunkGeo, barkMat, allTreeSpecs.length);
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, barkMat, MAX_TREE_INST);
   trunkInst.castShadow = true;
-  const limbInst = new THREE.InstancedMesh(limbGeo, barkMat, allTreeSpecs.length * 4);
-  const treeAOInst = new THREE.InstancedMesh(aoGeo, aoMat, allTreeSpecs.length);
+  trunkInst.frustumCulled = false;
+  trunkInst.count = 0;
 
-  let tIdx = 0;
-  let lIdx = 0;
-  for (const sp of allTreeSpecs) {
-    dummy.position.set(sp.x, sp.y - 0.15, sp.z);
-    dummy.rotation.set(0, sp.rot, 0);
-    dummy.scale.set(sp.scale * (sp.isGiant ? 1.15 : 1.0), sp.scale, sp.scale * (sp.isGiant ? 1.15 : 1.0));
-    dummy.updateMatrix();
-    trunkInst.setMatrixAt(tIdx, dummy.matrix);
+  const limbInst = new THREE.InstancedMesh(limbGeo, barkMat, MAX_TREE_INST * 4);
+  limbInst.frustumCulled = false;
+  limbInst.count = 0;
 
-    const aoSz = sp.scale * (sp.isGiant ? 11.5 : 8.4);
-    dummy.position.set(sp.x, sp.y + 0.05, sp.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(aoSz, 1, aoSz);
-    dummy.updateMatrix();
-    treeAOInst.setMatrixAt(tIdx, dummy.matrix);
-
-    // 4 real angled wooden branches emerging from upper trunk into canopy
-    for (let b = 0; b < 4; b++) {
-      const ba = sp.rot + (b / 4) * Math.PI * 2 + 0.35;
-      dummy.position.set(
-        sp.x + Math.cos(ba) * 0.72 * sp.scale,
-        sp.y + 3.25 * sp.scale,
-        sp.z + Math.sin(ba) * 0.72 * sp.scale
-      );
-      dummy.rotation.set(Math.sin(ba) * 0.62, ba, -Math.cos(ba) * 0.62);
-      dummy.scale.setScalar(sp.scale * (sp.isGiant ? 1.12 : 0.92));
-      dummy.updateMatrix();
-      limbInst.setMatrixAt(lIdx++, dummy.matrix);
-    }
-    tIdx++;
-  }
-  trunkInst.instanceMatrix.needsUpdate = true;
-  limbInst.instanceMatrix.needsUpdate = true;
-  treeAOInst.instanceMatrix.needsUpdate = true;
+  const treeAOInst = new THREE.InstancedMesh(aoGeo, aoMat, MAX_TREE_INST);
+  treeAOInst.frustumCulled = false;
+  treeAOInst.count = 0;
   scene.add(trunkInst, limbInst, treeAOInst);
 
-  // Per-orchard botanical foliage crowns + cutout leaf-spray cards + 100/500 fruit slots!
   const crownOffsets = [
     [0, 5.15, 0, 2.35, 1.55, 2.35],
     [-1.45, 4.45, 0.72, 1.65, 1.25, 1.65],
@@ -1098,12 +1118,13 @@ export function buildWorld(scene) {
     [0.2, 4.35, 1.48, 1.6, 1.2, 1.6],
     [-0.3, 4.4, -1.45, 1.6, 1.2, 1.6],
   ];
-
   const leafSprayDirs = [
     [2.1, 4.9, 0, 0.3, 0], [-2.1, 4.9, 0, -0.3, Math.PI],
     [0, 4.9, 2.1, 0.3, Math.PI / 2], [0, 4.9, -2.1, -0.3, -Math.PI / 2],
   ];
 
+  const crownInsts = {};
+  const sprayInsts = {};
   const fruitGeos = { apple: createAppleGeo(), pear: createPearGeo(), orange: createOrangeGeo() };
   const fruitMats = {
     apple: new THREE.MeshPhongMaterial({ map: createAppleSkinTexture(), shininess: 82, specular: 0xffecd2, emissive: 0x260604 }),
@@ -1114,84 +1135,17 @@ export function buildWorld(scene) {
   const MAX_VISIBLE_FRUITS_PER_TYPE = 4400;
   const fruitInsts = {};
   for (const type of ['apple', 'pear', 'orange']) {
-    const specs = treeSpecsByType[type];
-    const crownInst = new THREE.InstancedMesh(crownCoreGeo, foliageMats[type], specs.length * crownOffsets.length);
-    crownInst.castShadow = true;
+    const cInst = new THREE.InstancedMesh(crownCoreGeo, foliageMats[type], MAX_TREE_INST * crownOffsets.length);
+    cInst.castShadow = true;
+    cInst.frustumCulled = false;
+    cInst.count = 0;
+    crownInsts[type] = cInst;
 
-    const sprayInst = new THREE.InstancedMesh(leafCardGeo, leafSprayMats[type], specs.length * leafSprayDirs.length);
-
-    let ci = 0;
-    let si = 0;
-    const tint = new THREE.Color();
-
-    for (const sp of specs) {
-      const cosR = Math.cos(sp.rot);
-      const sinR = Math.sin(sp.rot);
-
-      crownOffsets.forEach(([ox, oy, oz, sx, sy, sz], k) => {
-        const rx = ox * cosR - oz * sinR;
-        const rz = ox * sinR + oz * cosR;
-        dummy.position.set(sp.x + rx * sp.scale, sp.y + oy * sp.scale, sp.z + rz * sp.scale);
-        dummy.rotation.set(rand() * 0.4, rand() * Math.PI * 2, rand() * 0.4);
-        dummy.scale.set(sx * sp.scale, sy * sp.scale, sz * sp.scale);
-        dummy.updateMatrix();
-        crownInst.setMatrixAt(ci, dummy.matrix);
-        // Realistic canopy ambient occlusion shading: lower/inner puffs darker, crown top sunlit
-        const lum = (k === 0 ? 1.0 : 0.78 + rand() * 0.14) * (sp.isGiant ? 0.94 : 1.0);
-        tint.setRGB(lum, lum * 1.01, lum * 0.96);
-        crownInst.setColorAt(ci, tint);
-        ci++;
-      });
-
-      leafSprayDirs.forEach(([ox, oy, oz, rx, ry]) => {
-        const wx = ox * cosR - oz * sinR;
-        const wz = ox * sinR + oz * cosR;
-        dummy.position.set(sp.x + wx * sp.scale, sp.y + oy * sp.scale, sp.z + wz * sp.scale);
-        dummy.rotation.set(rx, ry + sp.rot, (rand() - 0.5) * 0.4);
-        dummy.scale.setScalar(sp.scale * (sp.isGiant ? 1.3 : 1.05));
-        dummy.updateMatrix();
-        sprayInst.setMatrixAt(si++, dummy.matrix);
-      });
-
-      // Build EXACTLY 100 fruits (normal tree) or 500 fruits (giant ancient tree)!
-      const maxFruits = sp.isGiant ? 500 : 100;
-      const fruitCoords = new Float32Array(maxFruits * 3);
-      const goldenAngle = 2.399963229728653;
-
-      for (let f = 0; f < maxFruits; f++) {
-        // Fibonacci spherical shell distribution on the hanging outer canopy boughs
-        const u = (f + 0.5) / maxFruits;
-        const phi = Math.acos(1 - 1.52 * u); // Covers lower & mid-upper boughs naturally
-        const theta = f * goldenAngle + sp.rot;
-        const shellR = (2.15 + (f % 5) * 0.24 + (rand() - 0.5) * 0.35) * sp.scale;
-        const fx = sp.x + Math.sin(phi) * Math.cos(theta) * shellR;
-        const fy = sp.y + (4.55 + Math.cos(phi) * 1.52 + (rand() - 0.5) * 0.28) * sp.scale;
-        const fz = sp.z + Math.sin(phi) * Math.sin(theta) * shellR;
-        fruitCoords[f * 3] = fx;
-        fruitCoords[f * 3 + 1] = Math.max(sp.y + 1.85, fy);
-        fruitCoords[f * 3 + 2] = fz;
-      }
-
-      trees.push({
-        id: trees.length,
-        type,
-        x: sp.x,
-        y: sp.y,
-        z: sp.z,
-        scale: sp.scale,
-        isGiant: sp.isGiant,
-        maxFruits,
-        remaining: maxFruits,
-        coords: fruitCoords,
-        regrowTimer: 0,
-        shakeTimer: 0,
-      });
-    }
-
-    crownInst.instanceMatrix.needsUpdate = true;
-    if (crownInst.instanceColor) crownInst.instanceColor.needsUpdate = true;
-    sprayInst.instanceMatrix.needsUpdate = true;
-    scene.add(crownInst, sprayInst);
+    const sInst = new THREE.InstancedMesh(leafCardGeo, leafSprayMats[type], MAX_TREE_INST * leafSprayDirs.length);
+    sInst.frustumCulled = false;
+    sInst.count = 0;
+    sprayInsts[type] = sInst;
+    scene.add(cInst, sInst);
 
     const fInst = new THREE.InstancedMesh(fruitGeos[type], fruitMats[type], MAX_VISIBLE_FRUITS_PER_TYPE);
     fInst.count = 0;
@@ -1200,8 +1154,255 @@ export function buildWorld(scene) {
     fruitInsts[type] = fInst;
   }
 
+  // Distant Forest Horizon LOD (single low-poly canopy mound per cluster up to 540m!)
+  const lodGeo = new THREE.SphereGeometry(1.0, 8, 6);
+  const lodMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const lodInst = new THREE.InstancedMesh(lodGeo, lodMat, MAX_LOD_INST);
+  lodInst.frustumCulled = false;
+  lodInst.count = 0;
+  scene.add(lodInst);
+  const lodColors = { apple: 0x4b6e31, pear: 0x5d7b38, orange: 0x3a6732 };
+
+  const worldStats = {
+    orchardAreaMultiplier: 500,
+    orchardRadius: ORCHARDS.apple.r,
+    orchardAreaKm2Each: +((Math.PI * ORCHARDS.apple.r * ORCHARDS.apple.r) / 1e6).toFixed(2),
+    estimatedTotalTrees: Math.round(3 * ((Math.PI * (ORCHARDS.apple.r - 10) * (ORCHARDS.apple.r - 10)) / (CELL_SIZE * CELL_SIZE)) * 0.94),
+    streamedTrees: 0,
+    lodCanopies: 0,
+  };
+
+  function orchardAt(x, z, margin = 10) {
+    for (const o of Object.values(ORCHARDS)) {
+      if (Math.hypot(x - o.x, z - o.z) < o.r - margin) return o;
+    }
+    return null;
+  }
+
+  const fruitCoordCache = new Map();
+  function getFruitCoords(t) {
+    let arr = fruitCoordCache.get(t.key);
+    if (arr) return arr;
+    arr = new Float32Array(t.maxFruits * 3);
+    const goldenAngle = 2.399963229728653;
+    for (let f = 0; f < t.maxFruits; f++) {
+      const u = (f + 0.5) / t.maxFruits;
+      const phi = Math.acos(1 - 1.52 * u);
+      const theta = f * goldenAngle + t.rot;
+      const rJ = hash2D(t.gx, t.gz, 10 + (f % 17)) - 0.5;
+      const yJ = hash2D(t.gx, t.gz, 30 + (f % 13)) - 0.5;
+      const shellR = (2.15 + (f % 5) * 0.24 + rJ * 0.35) * t.scale;
+      arr[f * 3] = t.x + Math.sin(phi) * Math.cos(theta) * shellR;
+      arr[f * 3 + 1] = Math.max(t.y + 1.85, t.y + (4.55 + Math.cos(phi) * 1.52 + yJ * 0.28) * t.scale);
+      arr[f * 3 + 2] = t.z + Math.sin(phi) * Math.sin(theta) * shellR;
+    }
+    fruitCoordCache.set(t.key, arr);
+    return arr;
+  }
+
+  function markTreeChanged(tree, nowTime = 0) {
+    if (!tree || !tree.key) return;
+    if (tree.remaining >= tree.maxFruits && tree.shakeTimer <= 0 && tree.regrowTimer <= 0) {
+      treeStates.delete(tree.key);
+      return;
+    }
+    tree.regrowAt = tree.remaining <= 0 ? nowTime + (tree.regrowTimer || 26) : 0;
+    treeStates.set(tree.key, tree);
+  }
+
+  function resetTrees() {
+    treeStates.clear();
+    fruitCoordCache.clear();
+    lastTreeStreamX = 1e9;
+    lastTreeStreamZ = 1e9;
+  }
+
+  let lastTreeStreamX = 1e9;
+  let lastTreeStreamZ = 1e9;
+  function streamTreesAround(px, pz, nowTime = 0) {
+    const sx = Math.round(px / 18) * 18;
+    const sz = Math.round(pz / 18) * 18;
+    if (sx === lastTreeStreamX && sz === lastTreeStreamZ) return false;
+    lastTreeStreamX = sx;
+    lastTreeStreamZ = sz;
+
+    trees.length = 0;
+    colliders.length = 0;
+    for (let i = 0; i < staticColliders.length; i++) colliders.push(staticColliders[i]);
+
+    const cCounts = { apple: 0, pear: 0, orange: 0 };
+    const sCounts = { apple: 0, pear: 0, orange: 0 };
+    let tIdx = 0;
+    let lIdx = 0;
+    const tint = new THREE.Color();
+
+    const gxMin = Math.floor((sx - TREE_STREAM_RADIUS) / CELL_SIZE);
+    const gxMax = Math.ceil((sx + TREE_STREAM_RADIUS) / CELL_SIZE);
+    const gzMin = Math.floor((sz - TREE_STREAM_RADIUS) / CELL_SIZE);
+    const gzMax = Math.ceil((sz + TREE_STREAM_RADIUS) / CELL_SIZE);
+    const rSq = TREE_STREAM_RADIUS * TREE_STREAM_RADIUS;
+
+    for (let gx = gxMin; gx <= gxMax; gx++) {
+      for (let gz = gzMin; gz <= gzMax; gz++) {
+        if (tIdx >= MAX_TREE_INST) break;
+        const tx = gx * CELL_SIZE + (hash2D(gx, gz, 1) - 0.5) * 3.8;
+        const tz = gz * CELL_SIZE + (hash2D(gx, gz, 2) - 0.5) * 3.8;
+        const dx = tx - sx;
+        const dz = tz - sz;
+        if (dx * dx + dz * dz > rSq) continue;
+
+        const isGiant = hash2D(gx, gz, 3) < 0.13;
+        const o = orchardAt(tx, tz, isGiant ? 12 : 8);
+        if (!o) continue;
+        if (isOnPath(tx, tz, isGiant ? 5.2 : 3.2)) continue;
+
+        const key = `${gx},${gz}`;
+        const ty = getTerrainHeight(tx, tz);
+        const scale = isGiant ? (1.72 + hash2D(gx, gz, 4) * 0.28) : (0.94 + hash2D(gx, gz, 4) * 0.24);
+        const rot = hash2D(gx, gz, 5) * Math.PI * 2;
+        const maxFruits = isGiant ? 500 : 100;
+
+        let tree = treeStates.get(key);
+        if (tree) {
+          if (tree.remaining <= 0 && tree.regrowAt > 0 && nowTime >= tree.regrowAt) {
+            tree.remaining = maxFruits;
+            tree.regrowTimer = 0;
+            tree.regrowAt = 0;
+            treeStates.delete(key);
+          } else {
+            tree.x = tx; tree.y = ty; tree.z = tz;
+          }
+        } else {
+          tree = {
+            id: tIdx, key, gx, gz, type: o.id,
+            x: tx, y: ty, z: tz, scale, rot, isGiant,
+            maxFruits, remaining: maxFruits,
+            regrowTimer: 0, regrowAt: 0, shakeTimer: 0,
+          };
+        }
+        trees.push(tree);
+        if (dx * dx + dz * dz < 68 * 68) {
+          colliders.push({ x: tx, z: tz, r: isGiant ? 1.25 : 0.68 });
+        }
+
+        // Trunk + AO + 4 limbs
+        dummy.position.set(tx, ty - 0.15, tz);
+        dummy.rotation.set(0, rot, 0);
+        dummy.scale.set(scale * (isGiant ? 1.15 : 1.0), scale, scale * (isGiant ? 1.15 : 1.0));
+        dummy.updateMatrix();
+        trunkInst.setMatrixAt(tIdx, dummy.matrix);
+
+        const aoSz = scale * (isGiant ? 11.5 : 8.4);
+        dummy.position.set(tx, ty + 0.05, tz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(aoSz, 1, aoSz);
+        dummy.updateMatrix();
+        treeAOInst.setMatrixAt(tIdx, dummy.matrix);
+
+        for (let b = 0; b < 4; b++) {
+          const ba = rot + (b / 4) * Math.PI * 2 + 0.35;
+          dummy.position.set(tx + Math.cos(ba) * 0.72 * scale, ty + 3.25 * scale, tz + Math.sin(ba) * 0.72 * scale);
+          dummy.rotation.set(Math.sin(ba) * 0.62, ba, -Math.cos(ba) * 0.62);
+          dummy.scale.setScalar(scale * (isGiant ? 1.12 : 0.92));
+          dummy.updateMatrix();
+          limbInst.setMatrixAt(lIdx++, dummy.matrix);
+        }
+
+        // Foliage crown & leaf sprays
+        const cosR = Math.cos(rot), sinR = Math.sin(rot);
+        const cInst = crownInsts[o.id];
+        const sInst = sprayInsts[o.id];
+        let ci = cCounts[o.id];
+        let si = sCounts[o.id];
+        crownOffsets.forEach(([ox, oy, oz, scx, scy, scz], k) => {
+          const rx = ox * cosR - oz * sinR;
+          const rz = ox * sinR + oz * cosR;
+          dummy.position.set(tx + rx * scale, ty + oy * scale, tz + rz * scale);
+          dummy.rotation.set(hash2D(gx, gz, 40 + k) * 0.4, hash2D(gx, gz, 50 + k) * Math.PI * 2, hash2D(gx, gz, 60 + k) * 0.4);
+          dummy.scale.set(scx * scale, scy * scale, scz * scale);
+          dummy.updateMatrix();
+          cInst.setMatrixAt(ci, dummy.matrix);
+          const lum = (k === 0 ? 1.0 : 0.78 + hash2D(gx, gz, 70 + k) * 0.14) * (isGiant ? 0.94 : 1.0);
+          tint.setRGB(lum, lum * 1.01, lum * 0.96);
+          cInst.setColorAt(ci, tint);
+          ci++;
+        });
+        cCounts[o.id] = ci;
+
+        leafSprayDirs.forEach(([ox, oy, oz, rx, ry], k) => {
+          const wx = ox * cosR - oz * sinR;
+          const wz = ox * sinR + oz * cosR;
+          dummy.position.set(tx + wx * scale, ty + oy * scale, tz + wz * scale);
+          dummy.rotation.set(rx, ry + rot, (hash2D(gx, gz, 80 + k) - 0.5) * 0.4);
+          dummy.scale.setScalar(scale * (isGiant ? 1.3 : 1.05));
+          dummy.updateMatrix();
+          sInst.setMatrixAt(si++, dummy.matrix);
+        });
+        sCounts[o.id] = si;
+
+        tIdx++;
+      }
+    }
+
+    trunkInst.count = tIdx;
+    limbInst.count = lIdx;
+    treeAOInst.count = tIdx;
+    trunkInst.instanceMatrix.needsUpdate = true;
+    limbInst.instanceMatrix.needsUpdate = true;
+    treeAOInst.instanceMatrix.needsUpdate = true;
+
+    for (const type of ['apple', 'pear', 'orange']) {
+      crownInsts[type].count = cCounts[type];
+      crownInsts[type].instanceMatrix.needsUpdate = true;
+      if (crownInsts[type].instanceColor) crownInsts[type].instanceColor.needsUpdate = true;
+      sprayInsts[type].count = sCounts[type];
+      sprayInsts[type].instanceMatrix.needsUpdate = true;
+    }
+
+    // Distant Horizon Forest Canopy Ring (170m to 540m — endless orchard vistas!)
+    let li = 0;
+    const lgxMin = Math.floor((sx - LOD_STREAM_RADIUS) / LOD_STEP);
+    const lgxMax = Math.ceil((sx + LOD_STREAM_RADIUS) / LOD_STEP);
+    const lgzMin = Math.floor((sz - LOD_STREAM_RADIUS) / LOD_STEP);
+    const lgzMax = Math.ceil((sz + LOD_STREAM_RADIUS) / LOD_STEP);
+    const innerSq = (TREE_STREAM_RADIUS - 14) * (TREE_STREAM_RADIUS - 14);
+    const outerSq = LOD_STREAM_RADIUS * LOD_STREAM_RADIUS;
+    const lCol = new THREE.Color();
+
+    for (let lx = lgxMin; lx <= lgxMax; lx++) {
+      for (let lz = lgzMin; lz <= lgzMax; lz++) {
+        if (li >= MAX_LOD_INST) break;
+        const cx = lx * LOD_STEP + (hash2D(lx, lz, 91) - 0.5) * 6.0;
+        const cz = lz * LOD_STEP + (hash2D(lx, lz, 92) - 0.5) * 6.0;
+        const dSq = (cx - sx) * (cx - sx) + (cz - sz) * (cz - sz);
+        if (dSq < innerSq || dSq > outerSq) continue;
+        const o = orchardAt(cx, cz, 8);
+        if (!o) continue;
+        if (isOnPath(cx, cz, 6.0)) continue;
+        const cy = getTerrainHeight(cx, cz);
+        const s = 6.2 + hash2D(lx, lz, 93) * 3.8;
+        dummy.position.set(cx, cy + s * 0.65 + 1.5, cz);
+        dummy.rotation.set(0, hash2D(lx, lz, 94) * Math.PI, 0);
+        dummy.scale.set(s * 1.15, s * 0.72, s * 1.15);
+        dummy.updateMatrix();
+        lodInst.setMatrixAt(li, dummy.matrix);
+        const shade = 0.86 + hash2D(lx, lz, 95) * 0.24;
+        lCol.setHex(lodColors[o.id]).multiplyScalar(shade);
+        lodInst.setColorAt(li, lCol);
+        li++;
+      }
+    }
+    lodInst.count = li;
+    lodInst.instanceMatrix.needsUpdate = true;
+    if (lodInst.instanceColor) lodInst.instanceColor.needsUpdate = true;
+
+    worldStats.streamedTrees = tIdx;
+    worldStats.lodCanopies = li;
+    return true;
+  }
+
   // Fast Proximity-Streamed Fruit Instance Sync:
-  // Every tree within 72m of player renders ALL 100 (normal) or ALL 500 (giant) remaining fruits!
+  // Every tree within 72m renders ALL 100 (normal) or ALL 500 (giant) remaining fruits!
   const fDummy = new THREE.Object3D();
   function syncNearbyFruits(px, pz) {
     const counts = { apple: 0, pear: 0, orange: 0 };
@@ -1214,17 +1415,20 @@ export function buildWorld(scene) {
     }
     nearby.sort((a, b) => a.d - b.d);
 
+    const keepKeys = new Set();
     for (let i = 0; i < nearby.length; i++) {
       const { t } = nearby[i];
+      keepKeys.add(t.key);
       const inst = fruitInsts[t.type];
       let c = counts[t.type];
+      const coords = getFruitCoords(t);
       const shakeOff = t.shakeTimer > 0 ? Math.sin(t.shakeTimer * 32) * 0.14 * t.shakeTimer : 0;
       const sc = t.isGiant ? 1.08 : 1.0;
 
       for (let f = 0; f < t.remaining; f++) {
         if (c >= MAX_VISIBLE_FRUITS_PER_TYPE) break;
         const idx = f * 3;
-        fDummy.position.set(t.coords[idx] + shakeOff, t.coords[idx + 1], t.coords[idx + 2]);
+        fDummy.position.set(coords[idx] + shakeOff, coords[idx + 1], coords[idx + 2]);
         fDummy.rotation.set(0, f * 0.7, 0);
         fDummy.scale.setScalar(sc);
         fDummy.updateMatrix();
@@ -1234,128 +1438,187 @@ export function buildWorld(scene) {
       counts[t.type] = c;
     }
 
+    if (fruitCoordCache.size > 120) {
+      for (const k of fruitCoordCache.keys()) {
+        if (!keepKeys.has(k)) fruitCoordCache.delete(k);
+      }
+    }
+
     for (const type of ['apple', 'pear', 'orange']) {
       fruitInsts[type].count = counts[type];
       fruitInsts[type].instanceMatrix.needsUpdate = true;
     }
   }
 
-  // 12. Perimeter Pine Forest along Valley Ridge
+  // 12. Perimeter Pine Forest along the grand 5.4 km mountain ridge
   const pinePositions = [];
-  for (let i = 0; i < 360; i++) {
+  for (let i = 0; i < 720; i++) {
     const a = rand() * Math.PI * 2;
-    const rad = PLAY_RADIUS - 6 + rand() * 52;
+    const rad = PLAY_RADIUS - 60 + rand() * 440;
     const px = Math.cos(a) * rad;
     const pz = Math.sin(a) * rad;
-    pinePositions.push({ x: px, y: getTerrainHeight(px, pz), z: pz, s: 1.0 + rand() * 0.9 });
+    pinePositions.push({ x: px, y: getTerrainHeight(px, pz), z: pz, s: 2.2 + rand() * 2.2 });
   }
-  const pTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.48, 3.6, 7), barkMat, pinePositions.length);
+  const pTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.56, 3.8, 7), barkMat, pinePositions.length);
   const pineMat = new THREE.MeshLambertMaterial({ color: 0x223822 });
-  const pC1 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.6, 6.8, 7), pineMat, pinePositions.length);
-  const pC2 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.0, 5.4, 7), new THREE.MeshLambertMaterial({ color: 0x2c4728 }), pinePositions.length);
+  const pC1 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.8, 7.2, 7), pineMat, pinePositions.length);
+  const pC2 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 5.8, 7), new THREE.MeshLambertMaterial({ color: 0x2c4728 }), pinePositions.length);
   pinePositions.forEach((p, idx) => {
-    dummy.position.set(p.x, p.y + 1.8 * p.s, p.z); dummy.rotation.set(0, idx, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix();
+    dummy.position.set(p.x, p.y + 1.9 * p.s, p.z); dummy.rotation.set(0, idx, 0); dummy.scale.setScalar(p.s); dummy.updateMatrix();
     pTrunk.setMatrixAt(idx, dummy.matrix);
-    dummy.position.set(p.x, p.y + 5.6 * p.s, p.z); dummy.updateMatrix(); pC1.setMatrixAt(idx, dummy.matrix);
-    dummy.position.set(p.x, p.y + 8.6 * p.s, p.z); dummy.updateMatrix(); pC2.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(p.x, p.y + 5.8 * p.s, p.z); dummy.updateMatrix(); pC1.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(p.x, p.y + 9.0 * p.s, p.z); dummy.updateMatrix(); pC2.setMatrixAt(idx, dummy.matrix);
   });
   pTrunk.instanceMatrix.needsUpdate = pC1.instanceMatrix.needsUpdate = pC2.instanceMatrix.needsUpdate = true;
   scene.add(pTrunk, pC1, pC2);
 
-  // 13. Wild Meadow Grass Tufts (wind-swaying vertex-shader alpha blades!)
+  // 13. Local Recentered Flora Pools (Grass, Wildflowers, Bushes, Pebbles, Fallen Fruit!)
   const grassCardMat = applyWindSway(new THREE.MeshLambertMaterial({
     map: createGrassCardTexture(),
     alphaTest: 0.35,
     side: THREE.DoubleSide,
   }), 0.14, 1.85, 0.36);
   const grassGeo = new THREE.PlaneGeometry(1.15, 0.72);
-  const grassTufts = [];
-  for (let i = 0; i < 640; i++) {
-    const a = rand() * Math.PI * 2;
-    const rad = 24 + rand() * (PLAY_RADIUS - 32);
-    const gx = Math.cos(a) * rad;
-    const gz = Math.sin(a) * rad;
-    if (isOnPath(gx, gz, 0.6)) continue;
-    if (Math.hypot(gx - POND_POS.x, gz - POND_POS.z) < POND_POS.r + 3) continue;
-    grassTufts.push({ x: gx, y: getTerrainHeight(gx, gz), z: gz, s: 0.75 + rand() * 0.72, r: rand() * Math.PI });
-  }
-  const grassInst = new THREE.InstancedMesh(grassGeo, grassCardMat, grassTufts.length * 2);
-  grassTufts.forEach((g, idx) => {
-    for (let k = 0; k < 2; k++) {
-      dummy.position.set(g.x, g.y + 0.28 * g.s, g.z);
-      dummy.rotation.set(0, g.r + k * (Math.PI / 2), 0);
-      dummy.scale.setScalar(g.s);
-      dummy.updateMatrix();
-      grassInst.setMatrixAt(idx * 2 + k, dummy.matrix);
-    }
-  });
-  grassInst.instanceMatrix.needsUpdate = true;
+  const MAX_GRASS_TUFTS = 640;
+  const grassInst = new THREE.InstancedMesh(grassGeo, grassCardMat, MAX_GRASS_TUFTS * 2);
+  grassInst.frustumCulled = false;
+  grassInst.count = 0;
   scene.add(grassInst);
 
-  // Under-Tree Orchard Details: Mossy Shrubs/Bushes, Ground Pebbles & Fallen Fruit Flecks!
   const bushGeo = new THREE.SphereGeometry(0.82, 9, 7);
   const bushMat = new THREE.MeshLambertMaterial({ color: 0x3b5927 });
-  const bushCount = 135;
-  const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
+  const MAX_BUSHES = 135;
+  const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, MAX_BUSHES);
+  bushInst.frustumCulled = false;
+  bushInst.count = 0;
+
   const pebbleGeo = new THREE.DodecahedronGeometry(0.28, 0);
   const pebbleMat = new THREE.MeshLambertMaterial({ color: 0x6f6a60 });
-  const pebbleInst = new THREE.InstancedMesh(pebbleGeo, pebbleMat, 180);
+  const MAX_PEBBLES = 180;
+  const pebbleInst = new THREE.InstancedMesh(pebbleGeo, pebbleMat, MAX_PEBBLES);
+  pebbleInst.frustumCulled = false;
+  pebbleInst.count = 0;
+
   const fallenGeo = new THREE.SphereGeometry(0.16, 6, 5);
   const fallenMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const fallenInst = new THREE.InstancedMesh(fallenGeo, fallenMat, 220);
+  const MAX_FALLEN = 220;
+  const fallenInst = new THREE.InstancedMesh(fallenGeo, fallenMat, MAX_FALLEN);
+  fallenInst.frustumCulled = false;
+  fallenInst.count = 0;
   const fallenColors = { apple: 0x991c18, pear: 0x829132, orange: 0xcc5f14 };
   const fColor = new THREE.Color();
-
-  for (let i = 0; i < bushCount; i++) {
-    const sp = allTreeSpecs[i % allTreeSpecs.length];
-    const ang = rand() * Math.PI * 2;
-    const rad = 2.6 + rand() * 3.8;
-    const bx = sp.x + Math.cos(ang) * rad;
-    const bz = sp.z + Math.sin(ang) * rad;
-    if (isOnPath(bx, bz, 1.4)) {
-      dummy.scale.setScalar(0);
-    } else {
-      const s = 0.65 + rand() * 0.65;
-      dummy.position.set(bx, getTerrainHeight(bx, bz) + 0.34 * s, bz);
-      dummy.rotation.set(0, rand() * 3, 0);
-      dummy.scale.set(s * 1.25, s * 0.72, s * 1.15);
-    }
-    dummy.updateMatrix();
-    bushInst.setMatrixAt(i, dummy.matrix);
-  }
-  for (let i = 0; i < 180; i++) {
-    const a = rand() * Math.PI * 2;
-    const rr = 22 + rand() * (PLAY_RADIUS - 30);
-    const px = Math.cos(a) * rr;
-    const pz = Math.sin(a) * rr;
-    const s = 0.55 + rand() * 1.2;
-    dummy.position.set(px, getTerrainHeight(px, pz) + 0.08 * s, pz);
-    dummy.rotation.set(rand(), rand() * 3, rand());
-    dummy.scale.set(s * 1.3, s * 0.55, s);
-    dummy.updateMatrix();
-    pebbleInst.setMatrixAt(i, dummy.matrix);
-  }
-  for (let i = 0; i < 220; i++) {
-    const sp = allTreeSpecs[Math.floor(rand() * allTreeSpecs.length)];
-    const a = rand() * Math.PI * 2;
-    const rr = 1.2 + rand() * 3.4 * sp.scale;
-    const fx = sp.x + Math.cos(a) * rr;
-    const fz = sp.z + Math.sin(a) * rr;
-    dummy.position.set(fx, getTerrainHeight(fx, fz) + 0.1, fz);
-    dummy.rotation.set(0, rand() * 6, 0);
-    dummy.scale.set(1.0, 0.78, 1.0);
-    dummy.updateMatrix();
-    fallenInst.setMatrixAt(i, dummy.matrix);
-    fColor.setHex(fallenColors[sp.type] || 0x991c18);
-    fallenInst.setColorAt(i, fColor);
-  }
-  bushInst.instanceMatrix.needsUpdate = true;
-  pebbleInst.instanceMatrix.needsUpdate = true;
-  fallenInst.instanceMatrix.needsUpdate = true;
-  if (fallenInst.instanceColor) fallenInst.instanceColor.needsUpdate = true;
   scene.add(bushInst, pebbleInst, fallenInst);
 
-  // 14. Realistic Grazing Sheep (non-blocky smooth capsules) & Chickens + Butterflies + Birds + Clouds + Dust Motes
+  let lastFloraCX = 1e9;
+  let lastFloraCZ = 1e9;
+  function updateLocalFlora(px, pz) {
+    const sx = Math.round(px / 44) * 44;
+    const sz = Math.round(pz / 44) * 44;
+    if (sx === lastFloraCX && sz === lastFloraCZ) return;
+    lastFloraCX = sx;
+    lastFloraCZ = sz;
+
+    const G_STEP = 8.5;
+    let gi = 0;
+    const gHalf = 108;
+    const gx0 = Math.floor((sx - gHalf) / G_STEP);
+    const gx1 = Math.ceil((sx + gHalf) / G_STEP);
+    const gz0 = Math.floor((sz - gHalf) / G_STEP);
+    const gz1 = Math.ceil((sz + gHalf) / G_STEP);
+    for (let x = gx0; x <= gx1 && gi < MAX_GRASS_TUFTS * 2; x++) {
+      for (let z = gz0; z <= gz1 && gi < MAX_GRASS_TUFTS * 2; z++) {
+        if (hash2D(x, z, 201) > 0.72) continue;
+        const wx = x * G_STEP + (hash2D(x, z, 202) - 0.5) * 6.5;
+        const wz = z * G_STEP + (hash2D(x, z, 203) - 0.5) * 6.5;
+        if (isOnPath(wx, wz, 0.8) || Math.hypot(wx - POND_POS.x, wz - POND_POS.z) < POND_POS.r + 3) continue;
+        const wy = getTerrainHeight(wx, wz);
+        const sc = 0.75 + hash2D(x, z, 204) * 0.72;
+        const rr = hash2D(x, z, 205) * Math.PI;
+        for (let k = 0; k < 2; k++) {
+          dummy.position.set(wx, wy + 0.28 * sc, wz);
+          dummy.rotation.set(0, rr + k * (Math.PI / 2), 0);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          grassInst.setMatrixAt(gi++, dummy.matrix);
+        }
+      }
+    }
+    grassInst.count = gi;
+    grassInst.instanceMatrix.needsUpdate = true;
+
+    let fi = 0;
+    for (let i = 0; i < flCount; i++) {
+      const a = hash2D(sx, sz, 300 + i) * Math.PI * 2;
+      const rr = 6 + Math.sqrt(hash2D(sx, sz, 700 + i)) * 125;
+      const fx = sx + Math.cos(a) * rr;
+      const fz = sz + Math.sin(a) * rr;
+      if (isOnPath(fx, fz, 1.0) || Math.hypot(fx - POND_POS.x, fz - POND_POS.z) < POND_POS.r + 3) continue;
+      flDummy.position.set(fx, getTerrainHeight(fx, fz) + 0.16, fz);
+      flDummy.scale.set(1.0 + hash2D(sx, sz, 1100 + i) * 0.6, 0.65, 1.0 + hash2D(sx, sz, 1100 + i) * 0.6);
+      flDummy.updateMatrix();
+      flInst.setMatrixAt(fi++, flDummy.matrix);
+    }
+    flInst.count = fi;
+    flInst.instanceMatrix.needsUpdate = true;
+
+    let pi = 0;
+    for (let i = 0; i < MAX_PEBBLES; i++) {
+      const a = hash2D(sx, sz, 1500 + i) * Math.PI * 2;
+      const rr = 5 + Math.sqrt(hash2D(sx, sz, 1700 + i)) * 115;
+      const x = sx + Math.cos(a) * rr;
+      const z = sz + Math.sin(a) * rr;
+      if (Math.hypot(x, z) < 25) continue;
+      const s = 0.55 + hash2D(sx, sz, 1900 + i) * 1.15;
+      dummy.position.set(x, getTerrainHeight(x, z) + 0.08 * s, z);
+      dummy.rotation.set(i, i * 1.3, i * 0.7);
+      dummy.scale.set(s * 1.3, s * 0.55, s);
+      dummy.updateMatrix();
+      pebbleInst.setMatrixAt(pi++, dummy.matrix);
+    }
+    pebbleInst.count = pi;
+    pebbleInst.instanceMatrix.needsUpdate = true;
+
+    let bi = 0;
+    let fai = 0;
+    if (trees.length > 0) {
+      for (let i = 0; i < MAX_BUSHES; i++) {
+        const sp = trees[(i * 7) % trees.length];
+        const ang = hash2D(sp.gx, sp.gz, 2100 + i) * Math.PI * 2;
+        const rad = 2.6 + hash2D(sp.gx, sp.gz, 2200 + i) * 3.8;
+        const bx = sp.x + Math.cos(ang) * rad;
+        const bz = sp.z + Math.sin(ang) * rad;
+        if (isOnPath(bx, bz, 1.5)) continue;
+        const s = 0.65 + hash2D(sp.gx, sp.gz, 2300 + i) * 0.65;
+        dummy.position.set(bx, getTerrainHeight(bx, bz) + 0.34 * s, bz);
+        dummy.rotation.set(0, hash2D(sp.gx, sp.gz, 2400 + i) * 3, 0);
+        dummy.scale.set(s * 1.25, s * 0.72, s * 1.15);
+        dummy.updateMatrix();
+        bushInst.setMatrixAt(bi++, dummy.matrix);
+      }
+      for (let i = 0; i < MAX_FALLEN; i++) {
+        const sp = trees[(i * 11) % trees.length];
+        const a = hash2D(sp.gx, sp.gz, 2500 + i) * Math.PI * 2;
+        const rr = 1.2 + hash2D(sp.gx, sp.gz, 2600 + i) * 3.4 * sp.scale;
+        const fx = sp.x + Math.cos(a) * rr;
+        const fz = sp.z + Math.sin(a) * rr;
+        dummy.position.set(fx, getTerrainHeight(fx, fz) + 0.1, fz);
+        dummy.rotation.set(0, i * 0.8, 0);
+        dummy.scale.set(1.0, 0.78, 1.0);
+        dummy.updateMatrix();
+        fallenInst.setMatrixAt(fai, dummy.matrix);
+        fColor.setHex(fallenColors[sp.type] || 0x991c18);
+        fallenInst.setColorAt(fai, fColor);
+        fai++;
+      }
+    }
+    bushInst.count = bi;
+    fallenInst.count = fai;
+    bushInst.instanceMatrix.needsUpdate = true;
+    fallenInst.instanceMatrix.needsUpdate = true;
+    if (fallenInst.instanceColor) fallenInst.instanceColor.needsUpdate = true;
+  }
+
+  // 14. Grazing Sheep (Village meadow) + Butterflies + Clouds (player-centered!) + Birds + Dust Motes
   const woolMat = new THREE.MeshStandardMaterial({ color: 0xddd7c8, roughness: 0.95 });
   const sheepFaceMat = new THREE.MeshStandardMaterial({ color: 0x3b352f, roughness: 0.85 });
   for (let i = 0; i < 12; i++) {
@@ -1376,15 +1639,15 @@ export function buildWorld(scene) {
       leg.position.set(lx, 0.26, lz); g.add(leg);
     });
     const ang = (i / 12) * Math.PI * 2;
-    const rad = 46 + rand() * 32;
+    const rad = 54 + rand() * 58;
     const sx = Math.cos(ang) * rad;
-    const sz = 28 + Math.sin(ang) * 28;
+    const sz = 68 + Math.sin(ang) * 42;
     g.position.set(sx, getTerrainHeight(sx, sz), sz);
     scene.add(g);
     animated.sheep.push({ group: g, homeX: sx, homeZ: sz, angle: rand() * 6.28, phase: rand() * 6.28 });
   }
 
-  // Fluttering Golden-Hour Meadow Butterflies (18)
+  // Fluttering Golden-Hour Meadow Butterflies (follow player smoothly across the 12.8 km map!)
   const bfColors = [0xf5c869, 0x9fd0e8, 0xf29f6d, 0xeee4d2];
   const bfWingGeo = new THREE.PlaneGeometry(0.19, 0.14);
   for (let i = 0; i < 18; i++) {
@@ -1394,13 +1657,13 @@ export function buildWorld(scene) {
     const rw = new THREE.Mesh(bfWingGeo, bfMat); rw.position.x = 0.095;
     bg.add(lw, rw);
     const a = rand() * Math.PI * 2;
-    const rr = 14 + rand() * 115;
+    const rr = 12 + rand() * 75;
     const bx = Math.cos(a) * rr;
     const bz = Math.sin(a) * rr;
     scene.add(bg);
     animated.butterflies.push({
       group: bg, lw, rw,
-      cx: bx, cz: bz,
+      ox: bx, oz: bz, cx: bx, cz: bz,
       baseY: getTerrainHeight(bx, bz) + 1.5 + rand() * 2.2,
       rad: 3.5 + rand() * 6.5,
       speed: 0.75 + rand() * 0.65,
@@ -1408,20 +1671,20 @@ export function buildWorld(scene) {
     });
   }
 
-  // Soft wispy sunlit clouds
+  // Soft wispy sunlit clouds anchored to cloudsGroup (moves with player so sky stays infinite!)
   const cloudTex = createSoftCloudTexture();
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 24; i++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.72, depthWrite: false }));
-    const a = (i / 20) * Math.PI * 2;
-    const r = 160 + rand() * 160;
-    const w = 52 + rand() * 44;
+    const a = (i / 24) * Math.PI * 2;
+    const r = 420 + rand() * 580;
+    const w = 130 + rand() * 110;
     sp.scale.set(w, w * 0.44, 1);
-    sp.position.set(Math.cos(a) * r, 72 + rand() * 34, Math.sin(a) * r);
-    scene.add(sp);
-    animated.clouds.push({ sprite: sp, speed: 0.004 + rand() * 0.004, angle: a, rad: r });
+    sp.position.set(Math.cos(a) * r, 145 + rand() * 85, Math.sin(a) * r);
+    cloudsGroup.add(sp);
+    animated.clouds.push({ sprite: sp, speed: 0.003 + rand() * 0.003, angle: a, rad: r });
   }
 
-  // Soaring evening birds
+  // Soaring evening birds (recenter lazily with player)
   const birdMat = new THREE.MeshBasicMaterial({ color: 0x1e242c, side: THREE.DoubleSide });
   for (let i = 0; i < 22; i++) {
     const bg = new THREE.Group();
@@ -1431,26 +1694,28 @@ export function buildWorld(scene) {
     rw.position.x = 0.26;
     bg.add(lw, rw);
     scene.add(bg);
+    const ox = (rand() - 0.5) * 180;
+    const oz = (rand() - 0.5) * 180;
     animated.birds.push({
-      group: bg, lw, rw,
-      cx: (rand() - 0.5) * 180, cz: (rand() - 0.5) * 180,
-      rad: 26 + rand() * 45, y: 24 + rand() * 22,
+      group: bg, lw, rw, ox, oz, cx: ox, cz: oz,
+      rad: 26 + rand() * 45, y: 26 + rand() * 26,
       speed: 0.22 + rand() * 0.16, phase: rand() * 6.28,
     });
   }
 
-  // Sunlit atmospheric dust motes / evening fireflies
-  const ffCount = 260;
+  // Sunlit atmospheric dust motes / evening fireflies (recentered around player!)
+  const ffCount = 240;
   const ffPos = new Float32Array(ffCount * 3);
   const ffBase = [];
   for (let i = 0; i < ffCount; i++) {
     const a = rand() * Math.PI * 2;
-    const r = 8 + rand() * 190;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    const y = getTerrainHeight(x, z) + 1.2 + rand() * 6.5;
-    ffPos[i * 3] = x; ffPos[i * 3 + 1] = y; ffPos[i * 3 + 2] = z;
-    ffBase.push({ x, y, z, ph: rand() * 6.28 });
+    const r = 6 + rand() * 95;
+    const ox = Math.cos(a) * r;
+    const oz = Math.sin(a) * r;
+    const yOff = 1.2 + rand() * 6.5;
+    const y = getTerrainHeight(ox, oz) + yOff;
+    ffPos[i * 3] = ox; ffPos[i * 3 + 1] = y; ffPos[i * 3 + 2] = oz;
+    ffBase.push({ ox, oz, yOff, x: ox, y, z: oz, ph: rand() * 6.28 });
   }
   const ffGeo = new THREE.BufferGeometry();
   ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
@@ -1464,15 +1729,54 @@ export function buildWorld(scene) {
     color: 0xffd596,
   });
   const ffPoints = new THREE.Points(ffGeo, ffMat);
+  ffPoints.frustumCulled = false;
   scene.add(ffPoints);
   animated.fireflies = { points: ffPoints, base: ffBase };
+
+  let lastAmbientX = 1e9;
+  let lastAmbientZ = 1e9;
+  function updateStreaming(px, pz, nowTime = 0) {
+    updateLocalTerrain(px, pz);
+    const treesUpdated = streamTreesAround(px, pz, nowTime);
+    updateNearbyWalls(px, pz);
+    updateLocalFlora(px, pz);
+
+    if (Math.hypot(px - lastAmbientX, pz - lastAmbientZ) > 55) {
+      lastAmbientX = px;
+      lastAmbientZ = pz;
+      for (const b of animated.butterflies) {
+        b.cx = px + b.ox;
+        b.cz = pz + b.oz;
+        b.baseY = getTerrainHeight(b.cx, b.cz) + 1.6 + (b.phase % 2.1);
+      }
+      for (const b of animated.birds) {
+        b.cx = px + b.ox;
+        b.cz = pz + b.oz;
+      }
+      for (const f of ffBase) {
+        f.x = px + f.ox;
+        f.z = pz + f.oz;
+        f.y = getTerrainHeight(f.x, f.z) + f.yOff;
+      }
+    }
+    return treesUpdated;
+  }
+
+  // Initial stream centered on Village spawn so Main Menu sunset orbit looks lush immediately!
+  updateStreaming(0, 14, 0);
+  syncNearbyFruits(0, 14);
 
   return {
     trees,
     colliders,
+    staticColliders,
     gateBarriers,
     gateVisuals,
     syncNearbyFruits,
+    updateStreaming,
+    markTreeChanged,
+    resetTrees,
+    worldStats,
     animated,
   };
 }

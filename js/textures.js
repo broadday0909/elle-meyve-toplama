@@ -865,7 +865,7 @@ export function applyHeightFog(mat, fogHex = 0xd99e74, strength = 0.0028) {
 
 // ---------- Sharp Photorealistic Atmospheric Sunset Sky Dome ----------
 export function createSkyDome() {
-  const geo = new THREE.SphereGeometry(540, 36, 24);
+  const geo = new THREE.SphereGeometry(1850, 36, 24);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,

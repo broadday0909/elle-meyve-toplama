@@ -149,25 +149,25 @@ const MOODS = [
   {
     name: 'Keskin Gün Batımı',
     top: 0x1a2c4f, mid: 0x9c5c4a, hor: 0xf6b36e, sun: 0xffe0aa,
-    fog: 0xc99272, fogD: 0.00125, sunCol: 0xffb86c, sunI: 2.55, hemiSky: 0xffdab5, hemiGnd: 0x6b5a46, hemiI: 1.32,
+    fog: 0xc99272, fogD: 0.00095, sunCol: 0xffb86c, sunI: 2.55, hemiSky: 0xffdab5, hemiGnd: 0x6b5a46, hemiI: 1.32,
     sunPos: [-95, 28, -70], dusk: true,
   },
   {
     name: 'Altın Saat',
     top: 0x22497d, mid: 0xa88470, hor: 0xfad4a0, sun: 0xffe8c2,
-    fog: 0xd4bca2, fogD: 0.0011, sunCol: 0xffd292, sunI: 2.6, hemiSky: 0xdce8f8, hemiGnd: 0x6e604a, hemiI: 1.4,
+    fog: 0xd4bca2, fogD: 0.00085, sunCol: 0xffd292, sunI: 2.6, hemiSky: 0xdce8f8, hemiGnd: 0x6e604a, hemiI: 1.4,
     sunPos: [-85, 44, -55], dusk: false,
   },
   {
     name: 'Parlak Gün',
     top: 0x1e56a0, mid: 0x74aedb, hor: 0xe2e8ea, sun: 0xfff8e6,
-    fog: 0xd0dce0, fogD: 0.001, sunCol: 0xfff4de, sunI: 2.65, hemiSky: 0xcce4fa, hemiGnd: 0x686a4e, hemiI: 1.45,
+    fog: 0xd0dce0, fogD: 0.00078, sunCol: 0xfff4de, sunI: 2.65, hemiSky: 0xcce4fa, hemiGnd: 0x686a4e, hemiI: 1.45,
     sunPos: [70, 95, 55], dusk: false,
   },
   {
     name: 'Alacakaranlık',
     top: 0x0f1c36, mid: 0x304769, hor: 0x756c78, sun: 0xd2e0f5,
-    fog: 0x354257, fogD: 0.00155, sunCol: 0xa2c4ed, sunI: 1.55, hemiSky: 0x6a84ad, hemiGnd: 0x302e2c, hemiI: 0.92,
+    fog: 0x354257, fogD: 0.0012, sunCol: 0xa2c4ed, sunI: 1.55, hemiSky: 0x6a84ad, hemiGnd: 0x302e2c, hemiI: 0.92,
     sunPos: [-75, 40, -60], dusk: true,
   },
 ];
@@ -276,9 +276,9 @@ renderer.toneMappingExposure = 1.32;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xc99272, 0.00125);
+scene.fog = new THREE.FogExp2(0xc99272, 0.00095);
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.12, 680);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 2800);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -633,6 +633,7 @@ function harvestFromTree(tree, amount, isOneHit = false) {
   if (tree.remaining <= 0) {
     tree.regrowTimer = 26; // Natural regrowth wave so player can reach 1,000,000 fruits!
   }
+  world.markTreeChanged(tree, envTime);
 
   const toBag = Math.min(take, space);
   const overflow = take - toBag;
@@ -1255,7 +1256,8 @@ btnReset.addEventListener('click', () => {
   if (inVehicle) exitVehicle();
   vehicle.root.visible = false;
   oneHitCooldown = 0;
-  world.trees.forEach((t) => { t.remaining = t.maxFruits; t.regrowTimer = 0; });
+  world.resetTrees();
+  world.updateStreaming(0, 14, envTime);
   fruitSyncDirty = true;
   rebuildHeldGear();
   updateVehicleCargoVisuals();
@@ -1335,15 +1337,15 @@ function drawMinimap() {
   const h = minimapCanvas.height;
   const cx = w * 0.5;
   const cy = h * 0.5;
-  const scale = (w * 0.48) / 220;
+  const scale = (w * 0.46) / 5200;
 
   mmCtx.clearRect(0, 0, w, h);
   mmCtx.fillStyle = '#253020';
   mmCtx.fillRect(0, 0, w, h);
 
   // Roads
-  mmCtx.strokeStyle = 'rgba(196, 168, 124, 0.55)';
-  mmCtx.lineWidth = 3;
+  mmCtx.strokeStyle = 'rgba(210, 182, 136, 0.62)';
+  mmCtx.lineWidth = 1.8;
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
     mmCtx.beginPath();
     mmCtx.moveTo(cx + ax * scale, cy + az * scale);
@@ -1373,8 +1375,8 @@ function drawMinimap() {
 
   // Village Plaza dot
   mmCtx.beginPath();
-  mmCtx.arc(cx, cy, 24 * scale, 0, Math.PI * 2);
-  mmCtx.fillStyle = 'rgba(176, 158, 134, 0.65)';
+  mmCtx.arc(cx, cy, Math.max(3.2, 24 * scale), 0, Math.PI * 2);
+  mmCtx.fillStyle = 'rgba(210, 192, 164, 0.85)';
   mmCtx.fill();
 
   // Workshop & Market markers
@@ -1472,6 +1474,7 @@ function tick() {
       t.regrowTimer -= dt;
       if (t.regrowTimer <= 0) {
         t.remaining = t.maxFruits;
+        world.markTreeChanged(t, envTime);
         fruitSyncDirty = true;
       }
     }
@@ -1509,14 +1512,14 @@ function tick() {
   if (gameState === 'playing') {
     if (inVehicle) {
       // ---------- REALISTIC DRIVABLE VEHICLE PHYSICS ----------
-      const maxSpeed = sprinting ? 30 : 20;
-      const accel = inFwd > 0 ? 22 : inFwd < 0 ? 18 : 0;
+      const maxSpeed = sprinting ? 82 : 44;
+      const accel = inFwd > 0 ? 38 : inFwd < 0 ? 26 : 0;
       if (Math.abs(inFwd) > 0.05) {
         vehicle.speed += inFwd * accel * dt;
       } else {
-        vehicle.speed *= Math.exp(-3.4 * dt);
+        vehicle.speed *= Math.exp(-2.8 * dt);
       }
-      vehicle.speed = Math.max(-10, Math.min(maxSpeed, vehicle.speed));
+      vehicle.speed = Math.max(-18, Math.min(maxSpeed, vehicle.speed));
 
       const targetSteer = -inStrafe * 0.56;
       vehicle.steer += (targetSteer - vehicle.steer) * (1 - Math.exp(-9 * dt));
@@ -1541,7 +1544,7 @@ function tick() {
       const terrainRoll = Math.atan2(hLeft - hRight, 1.9);
 
       const suspPitch = -inFwd * 0.032;
-      const suspRoll = vehicle.steer * (vehicle.speed / 22) * 0.065;
+      const suspRoll = vehicle.steer * (vehicle.speed / 55) * 0.065;
       vehicle.pitch += (terrainPitch + suspPitch - vehicle.pitch) * (1 - Math.exp(-10 * dt));
       vehicle.roll += (terrainRoll + suspRoll - vehicle.roll) * (1 - Math.exp(-10 * dt));
 
@@ -1557,7 +1560,7 @@ function tick() {
 
       player.pos.copy(vehicle.pos);
       animateCharacter(character, dt, { seated: true, steerAngle: vehicle.steer });
-      sfx.updateEngine(true, vehicle.speed / 24);
+      sfx.updateEngine(true, vehicle.speed / 56);
 
       // Smooth drive-by proximity harvest when cruising slowly through unlocked orchards!
       driveHarvestTick -= dt;
@@ -1593,7 +1596,7 @@ function tick() {
       }
 
       // Smooth chase / cockpit camera
-      const targetFov = sprinting ? 66 : 59;
+      const targetFov = sprinting ? 72 : 61;
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
       camera.updateProjectionMatrix();
 
@@ -1768,6 +1771,15 @@ function tick() {
   const m = MOODS[moodIdx];
   sunLight.target.position.set(focusPos.x, focusPos.y, focusPos.z);
   sunLight.position.set(focusPos.x + m.sunPos[0], focusPos.y + m.sunPos[1], focusPos.z + m.sunPos[2]);
+
+  // Keep sky dome & clouds infinitely centered around player on the 12.8 km map
+  if (world.animated.sky) world.animated.sky.position.set(focusPos.x, 0, focusPos.z);
+  if (world.animated.cloudsGroup) world.animated.cloudsGroup.position.set(focusPos.x, 0, focusPos.z);
+
+  // Chunk-stream terrain, 500x orchards, horizon LOD, dry-stone walls, flora & ambient wildlife
+  if (world.updateStreaming(focusPos.x, focusPos.z, envTime)) {
+    fruitSyncDirty = true;
+  }
 
   // Proximity-Streamed 100/500 Fruit Instance Sync
   if (fruitSyncDirty || anyTreeAnimated || focusPos.distanceTo(lastSyncPos) > 4.0) {
@@ -1954,8 +1966,11 @@ window.__OMF = {
     ownedGear: [...save.ownedGear],
     skills: { ...save.skills },
     oneHitCooldown: +oneHitCooldown.toFixed(1),
+    worldStats: world.worldStats,
     treeStats: {
-      totalTrees: world.trees.length,
+      streamedTrees: world.trees.length,
+      estimatedTotalTrees: world.worldStats.estimatedTotalTrees,
+      orchardAreaMultiplier: world.worldStats.orchardAreaMultiplier,
       normalCount: world.trees.filter((t) => !t.isGiant).length,
       giantCount: world.trees.filter((t) => t.isGiant).length,
       normalMax: world.trees.find((t) => !t.isGiant)?.maxFruits,
