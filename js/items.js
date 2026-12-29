@@ -689,7 +689,22 @@ export function buildDrivableVehicle() {
     fender.position.set(fx, 0.14, -1.32);
     fender.castShadow = true;
     body.add(fender);
+
+    // Side-view chrome mirror on tubular arm
+    const mArm = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 8), carTrimMat);
+    mArm.rotation.z = Math.PI / 2;
+    mArm.position.set(fx * 1.08, 0.72, -0.54);
+    body.add(mArm);
+    const mHead = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.05), chromeMat);
+    mHead.position.set(fx * 1.2, 0.76, -0.54);
+    body.add(mHead);
   });
+
+  // Rear steel exhaust pipe
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.48, 10), chromeMat);
+  exhaust.rotation.x = Math.PI / 2;
+  exhaust.position.set(-0.62, 0.06, 2.02);
+  body.add(exhaust);
 
   // Chrome radiator grille + rounded steel front bumper
   const grille = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.36, 0.06), ironMat);

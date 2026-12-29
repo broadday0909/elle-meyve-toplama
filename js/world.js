@@ -528,8 +528,12 @@ export function buildWorld(scene) {
     waterDisk.rotation.x = -Math.PI / 2; waterDisk.position.y = 0.74; f.add(waterDisk);
     const colMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 1.75, 18), stoneMat);
     colMesh.position.y = 1.2; colMesh.castShadow = true; f.add(colMesh);
-    const topBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.35, 0.32, 20), stoneMat);
+    const topBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.35, 0.32, 24), stoneMat);
     topBowl.position.y = 2.05; topBowl.castShadow = true; f.add(topBowl);
+    const topRim = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.08, 10, 26), stoneMat);
+    topRim.rotation.x = Math.PI / 2; topRim.position.y = 2.2; f.add(topRim);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.42, 12), ironMat);
+    spout.position.y = 2.38; f.add(spout);
 
     const dropMat = new THREE.MeshBasicMaterial({ color: 0xe2f0f8, transparent: true, opacity: 0.68 });
     for (let i = 0; i < 16; i++) {
@@ -1078,8 +1082,15 @@ export function buildWorld(scene) {
     const g = new THREE.Group();
     const bodyS = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.56, 8, 14), woolMat);
     bodyS.rotation.x = Math.PI / 2; bodyS.position.y = 0.66; bodyS.castShadow = true; g.add(bodyS);
-    const headS = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), sheepFaceMat);
+    const headS = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), sheepFaceMat);
     headS.scale.set(0.85, 0.85, 1.2); headS.position.set(0, 0.8, 0.62); g.add(headS);
+    [-0.22, 0.22].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.12, 6, 8), sheepFaceMat);
+      ear.rotation.z = ex < 0 ? 0.95 : -0.95;
+      ear.position.set(ex, 0.84, 0.56); g.add(ear);
+    });
+    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), woolMat);
+    tail.position.set(0, 0.68, -0.58); g.add(tail);
     [[-0.2, 0.28], [0.2, 0.28], [-0.2, -0.28], [0.2, -0.28]].forEach(([lx, lz]) => {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.52, 8), sheepFaceMat);
       leg.position.set(lx, 0.26, lz); g.add(leg);
