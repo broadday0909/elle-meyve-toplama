@@ -36,9 +36,7 @@ export class SoundFX {
     const len = this.ctx.sampleRate * 2.0;
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     this.noiseBuffer = buf;
   }
 
@@ -51,14 +49,13 @@ export class SoundFX {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.value = 340;
-    filter.Q.value = 0.6;
+    filter.frequency.value = 320;
+    filter.Q.value = 0.65;
 
-    // Gentle LFO swaying breeze pitch
     const lfo = this.ctx.createOscillator();
     const lfoGain = this.ctx.createGain();
-    lfo.frequency.value = 0.14;
-    lfoGain.gain.value = 135;
+    lfo.frequency.value = 0.13;
+    lfoGain.gain.value = 125;
     lfo.connect(lfoGain);
     lfoGain.connect(filter.frequency);
     lfo.start();
@@ -79,9 +76,7 @@ export class SoundFX {
     const g = this.ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
-    if (slideTo !== null) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
-    }
+    if (slideTo !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
     g.gain.setValueAtTime(0.0001, now);
     g.gain.linearRampToValueAtTime(vol, now + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
@@ -110,25 +105,29 @@ export class SoundFX {
     this._tone(520, 0.28, 'triangle', 0.08, 1040, 0.06);
   }
 
+  playBoost() {
+    this.unlock();
+    [440, 659, 880, 1174].forEach((f, i) => this._tone(f, 0.16, 'sine', 0.1, f * 1.08, i * 0.05));
+  }
+
+  playAchievement() {
+    this.unlock();
+    [523, 659, 784, 1046, 1318].forEach((f, i) => this._tone(f, 0.25, 'triangle', 0.12, null, i * 0.07));
+  }
+
   playQuest() {
     this.unlock();
-    [523, 659, 784, 1046].forEach((f, i) => {
-      this._tone(f, 0.2, 'triangle', 0.11, null, i * 0.075);
-    });
+    [523, 659, 784, 1046].forEach((f, i) => this._tone(f, 0.2, 'triangle', 0.11, null, i * 0.075));
   }
 
   playSell() {
     this.unlock();
-    [523, 659, 784, 1046].forEach((f, i) => {
-      this._tone(f, 0.14, 'triangle', 0.12, f * 1.04, i * 0.055);
-    });
+    [523, 659, 784, 1046].forEach((f, i) => this._tone(f, 0.14, 'triangle', 0.12, f * 1.04, i * 0.055));
   }
 
   playBuyGear() {
     this.unlock();
-    [330, 440, 554, 659, 880].forEach((f, i) => {
-      this._tone(f, 0.18, 'triangle', 0.11, null, i * 0.06);
-    });
+    [330, 440, 554, 659, 880].forEach((f, i) => this._tone(f, 0.18, 'triangle', 0.11, null, i * 0.06));
   }
 
   playEquip() {
@@ -138,9 +137,7 @@ export class SoundFX {
 
   playUnlockGarden() {
     this.unlock();
-    [392, 523, 659, 784, 1046, 1318].forEach((f, i) => {
-      this._tone(f, 0.32, 'triangle', 0.13, f * 1.02, i * 0.09);
-    });
+    [392, 523, 659, 784, 1046, 1318].forEach((f, i) => this._tone(f, 0.32, 'triangle', 0.13, f * 1.02, i * 0.09));
   }
 
   playJump() {
@@ -163,10 +160,8 @@ export class SoundFX {
   playStep(sprinting = false) {
     if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
     const now = performance.now();
-    const minGap = sprinting ? 275 : 430;
-    if (now - this.lastStep < minGap) return;
+    if (now - this.lastStep < (sprinting ? 275 : 430)) return;
     this.lastStep = now;
-
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const filter = this.ctx.createBiquadFilter();
@@ -187,7 +182,16 @@ export class SoundFX {
   playBirdChirp() {
     if (!this.enabled || !this.ctx) return;
     const f = 1850 + Math.random() * 950;
-    this._tone(f, 0.065, 'sine', 0.02, f * 1.25);
-    this._tone(f * 1.12, 0.08, 'sine', 0.016, f * 0.92, 0.11);
+    this._tone(f, 0.065, 'sine', 0.018, f * 1.25);
+    this._tone(f * 1.12, 0.08, 'sine', 0.014, f * 0.92, 0.11);
+  }
+
+  // Warm sunset / dusk evening cricket trill!
+  playCricket() {
+    if (!this.enabled || !this.ctx) return;
+    const f = 3700 + Math.random() * 550;
+    for (let i = 0; i < 4; i++) {
+      this._tone(f, 0.035, 'sine', 0.011, f * 1.01, i * 0.055);
+    }
   }
 }
