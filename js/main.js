@@ -1335,8 +1335,8 @@ function drawMinimap() {
   const cy = h * 0.5;
   const actorPos = inVehicle ? vehicle.pos : player.pos;
   const distOrigin = Math.hypot(actorPos.x, actorPos.z);
-  // Adaptive radar zoom: crisp 420m view near base, zooms out smoothly up to 66km deep inside orchards!
-  const viewR = Math.min(66000, Math.max(420, distOrigin * 1.48));
+  // Adaptive radar zoom: tight 150m view right at base, zooms out smoothly up to 66km deep inside orchards!
+  const viewR = Math.min(66000, Math.max(150, distOrigin * 1.55));
   const scale = (w * 0.46) / viewR;
 
   mmCtx.clearRect(0, 0, w, h);

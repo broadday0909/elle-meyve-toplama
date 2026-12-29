@@ -45,9 +45,9 @@ export const WATER_LEVEL = -0.38;
 // 500x LARGER AGAIN (250,000x original!): Each 120° sector spans r = 92m .. 62,400m
 // Area per orchard ≈ 4,074 km² EACH (500.3× v9.0!)
 // Total across 3 orchards ≈ 12,222 km² — AND ALL 3 gates start just 92m from the base!
-export const ORCHARD_INNER_R = 92;
+export const ORCHARD_INNER_R = 29;
 export const ORCHARD_OUTER_R = 62400;
-export const ORCHARD_GAP_HALF = 28;
+export const ORCHARD_GAP_HALF = 11.5;
 const DIVIDER_ANGLES = [-5 * Math.PI / 6, -Math.PI / 6, Math.PI / 2];
 
 export const ORCHARDS = {
@@ -201,9 +201,9 @@ for (let i = 0; i < RING_SEGS; i++) {
 }
 
 export function isOnPath(x, z, pad = 0) {
-  if (Math.hypot(x, z) < 28 + pad) return true;
+  if (Math.hypot(x, z) < 25 + pad) return true;
   for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
-    if (distToSegment(x, z, ax, az, bx, bz) < 6.8 + pad) return true;
+    if (distToSegment(x, z, ax, az, bx, bz) < 5.6 + pad) return true;
   }
   return false;
 }
@@ -219,7 +219,7 @@ function getPathBlend(x, z, noise = 0) {
 
 export function getTerrainHeight(x, z) {
   const distCenter = Math.hypot(x, z);
-  const plazaBlend = smoothstep(30, 74, distCenter);
+  const plazaBlend = smoothstep(26, 52, distCenter);
 
   let h =
     Math.sin(x * 0.0042) * Math.cos(z * 0.004) * 10.5 +
@@ -997,8 +997,8 @@ export function buildWorld(scene) {
     scene.add(g);
     staticColliders.push({ x, z, r: 4.9 });
   }
-  buildCottage(-24, 15, 0.65);
-  buildCottage(24, 15, -0.65);
+  buildCottage(-11.0, 20.5, Math.atan2(11.0, -15.0));
+  buildCottage(11.0, 20.5, Math.atan2(-11.0, -15.0));
 
   // Scenic Stone Windmill overlooking the grand northern valley avenue
   {
@@ -1038,7 +1038,7 @@ export function buildWorld(scene) {
     g.position.set(x, y, z);
     g.rotation.y = yaw;
 
-    const halfSpan = 6.4;
+    const halfSpan = 4.6;
     [-halfSpan, halfSpan].forEach((px) => {
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 5.2, 12), stoneMat);
       pillar.position.set(px, 2.6, 0); pillar.castShadow = true; pillar.receiveShadow = true; g.add(pillar);
@@ -1143,15 +1143,21 @@ export function buildWorld(scene) {
     const distOrigin = Math.hypot(px, pz);
 
     if (distOrigin < 460) {
-      const segs = 60;
+      const segs = 30;
       for (let i = 0; i < segs && wi < MAX_WALL_INST; i++) {
         const a = (i / segs) * Math.PI * 2;
         const wx = Math.cos(a) * ORCHARD_INNER_R;
         const wz = Math.sin(a) * ORCHARD_INNER_R;
-        if (isOnPath(wx, wz, 4.8)) continue;
+        // Leave clean openings at all 3 orchard entry gates & dividing avenues
+        let onRoad = false;
+        for (let r = 0; r < 6; r++) {
+          const [ax, az, bx, bz] = ROAD_SEGMENTS[r];
+          if (distToSegment(wx, wz, ax, az, bx, bz) < 6.4) { onRoad = true; break; }
+        }
+        if (onRoad) continue;
         dummy.position.set(wx, getTerrainHeight(wx, wz) + 0.56, wz);
         dummy.rotation.set(0, -a + Math.PI / 2, 0);
-        dummy.scale.set(1, 1, 1);
+        dummy.scale.set(0.62, 1, 1);
         dummy.updateMatrix();
         wallInst.setMatrixAt(wi++, dummy.matrix);
       }
@@ -1164,14 +1170,15 @@ export function buildWorld(scene) {
       if (perp > 420 || tProj < ORCHARD_INNER_R - 260 || tProj > ORCHARD_OUTER_R + 260) continue;
       const nx = -dz, nz = dx;
       const yaw = Math.atan2(dx, dz) + Math.PI / 2;
-      const tStart = Math.max(ORCHARD_INNER_R + 4, Math.floor((tProj - 240) / 10) * 10);
+      const tStart = Math.max(ORCHARD_INNER_R + 6, Math.floor((tProj - 240) / 10) * 10);
       const tEnd = Math.min(ORCHARD_OUTER_R - 4, tProj + 240);
       for (let t = tStart; t <= tEnd && wi < MAX_WALL_INST; t += 10) {
+        if (Math.abs(t - RING_R) < 12) continue;
         for (const side of [-1, 1]) {
           if (wi >= MAX_WALL_INST) break;
           const wx = dx * t + nx * side * ORCHARD_GAP_HALF;
           const wz = dz * t + nz * side * ORCHARD_GAP_HALF;
-          if (isOnPath(wx, wz, 5.2) || Math.hypot(wx - POND_POS.x, wz - POND_POS.z) < POND_POS.r + 18) continue;
+          if (Math.hypot(wx - POND_POS.x, wz - POND_POS.z) < POND_POS.r + 18) continue;
           dummy.position.set(wx, getTerrainHeight(wx, wz) + 0.56, wz);
           dummy.rotation.set(0, yaw, 0);
           dummy.scale.set(1, 1, 1);
@@ -1362,9 +1369,11 @@ export function buildWorld(scene) {
         if (dx * dx + dz * dz > rSq) continue;
 
         const isGiant = hash2D(gx, gz, 3) < 0.13;
-        const o = orchardAt(tx, tz, isGiant ? 12 : 8);
+        const o = orchardAt(tx, tz, isGiant ? 4.2 : 1.5);
         if (!o) continue;
-        if (isOnPath(tx, tz, isGiant ? 5.2 : 3.2)) continue;
+        if (Math.hypot(tx, tz) < 31) continue;
+        if (Math.hypot(tx + 11, tz - 20.5) < 9.5 || Math.hypot(tx - 11, tz - 20.5) < 9.5) continue;
+        if (isOnPath(tx, tz, isGiant ? 2.6 : 0.8)) continue;
 
         const key = `${gx},${gz}`;
         const ty = getTerrainHeight(tx, tz);
@@ -1564,8 +1573,8 @@ export function buildWorld(scene) {
   const pinePositions = [];
   for (let i = 0; i < 96; i++) {
     const rayAng = DIVIDER_ANGLES[i % 3];
-    const t = 115 + (Math.floor(i / 3) % 16) * 28 + rand() * 12;
-    const side = (i % 2 === 0 ? 1 : -1) * (16 + rand() * 6);
+    const t = 44 + (Math.floor(i / 3) % 16) * 28 + rand() * 12;
+    const side = (i % 2 === 0 ? 1 : -1) * (7.5 + rand() * 2.2);
     const px = Math.cos(rayAng) * t - Math.sin(rayAng) * side;
     const pz = Math.sin(rayAng) * t + Math.cos(rayAng) * side;
     if (Math.hypot(px - POND_POS.x, pz - POND_POS.z) < POND_POS.r + 16) continue;
