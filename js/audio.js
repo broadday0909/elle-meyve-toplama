@@ -5,6 +5,8 @@ export class SoundFX {
     this.noiseBuffer = null;
     this.windGain = null;
     this.windStarted = false;
+    this.engineOsc = null;
+    this.engineGain = null;
     this.lastStep = 0;
   }
 
@@ -27,7 +29,10 @@ export class SoundFX {
   setEnabled(on) {
     this.enabled = on;
     if (this.windGain && this.ctx) {
-      this.windGain.gain.setTargetAtTime(on ? 0.022 : 0.0, this.ctx.currentTime, 0.2);
+      this.windGain.gain.setTargetAtTime(on ? 0.018 : 0.0, this.ctx.currentTime, 0.2);
+    }
+    if (this.engineGain && this.ctx && !on) {
+      this.engineGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.12);
     }
   }
 
@@ -43,33 +48,64 @@ export class SoundFX {
   _startAmbience() {
     if (!this.ctx || !this.noiseBuffer) return;
     this.windStarted = true;
+
+    // Gentle orchard evening breeze
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     src.loop = true;
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.value = 320;
-    filter.Q.value = 0.65;
+    filter.frequency.value = 280;
+    filter.Q.value = 0.7;
 
     const lfo = this.ctx.createOscillator();
     const lfoGain = this.ctx.createGain();
-    lfo.frequency.value = 0.13;
-    lfoGain.gain.value = 125;
+    lfo.frequency.value = 0.11;
+    lfoGain.gain.value = 95;
     lfo.connect(lfoGain);
     lfoGain.connect(filter.frequency);
     lfo.start();
 
     const g = this.ctx.createGain();
-    g.gain.value = this.enabled ? 0.022 : 0.0;
+    g.gain.value = this.enabled ? 0.018 : 0.0;
     src.connect(filter);
     filter.connect(g);
     g.connect(this.ctx.destination);
     src.start();
     this.windGain = g;
+
+    // Realistic smooth utility-vehicle engine hum (silent until driving)
+    const eng = this.ctx.createOscillator();
+    eng.type = 'sawtooth';
+    eng.frequency.value = 54;
+    const engFilter = this.ctx.createBiquadFilter();
+    engFilter.type = 'lowpass';
+    engFilter.frequency.value = 175;
+    const engGain = this.ctx.createGain();
+    engGain.gain.value = 0.0;
+    eng.connect(engFilter);
+    engFilter.connect(engGain);
+    engGain.connect(this.ctx.destination);
+    eng.start();
+    this.engineOsc = eng;
+    this.engineGain = engGain;
   }
 
-  _tone(freq, dur, type = 'sine', vol = 0.12, slideTo = null, delay = 0) {
+  updateEngine(active, speedNorm = 0) {
+    if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+    const t = this.ctx.currentTime;
+    if (!active || !this.enabled) {
+      this.engineGain.gain.setTargetAtTime(0.0, t, 0.15);
+      return;
+    }
+    const targetFreq = 48 + Math.min(1.4, Math.abs(speedNorm)) * 68;
+    const targetVol = 0.032 + Math.min(1.0, Math.abs(speedNorm)) * 0.035;
+    this.engineOsc.frequency.setTargetAtTime(targetFreq, t, 0.08);
+    this.engineGain.gain.setTargetAtTime(targetVol, t, 0.1);
+  }
+
+  _tone(freq, dur, type = 'sine', vol = 0.1, slideTo = null, delay = 0) {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
@@ -78,7 +114,7 @@ export class SoundFX {
     osc.frequency.setValueAtTime(freq, now);
     if (slideTo !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.012);
+    g.gain.linearRampToValueAtTime(vol, now + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(g);
     g.connect(this.ctx.destination);
@@ -86,92 +122,83 @@ export class SoundFX {
     osc.stop(now + dur + 0.02);
   }
 
-  playPick(combo = 1, isGolden = false) {
+  playPick(batch = 1) {
     this.unlock();
-    if (isGolden) {
-      this._tone(587, 0.14, 'triangle', 0.14, 784, 0);
-      this._tone(784, 0.18, 'triangle', 0.14, 1174, 0.07);
-      this._tone(1174, 0.3, 'sine', 0.15, 1568, 0.14);
-      return;
+    const base = 310 + Math.min(batch, 20) * 14 + Math.random() * 35;
+    this._tone(base, 0.075, 'sine', 0.095, base * 1.45);
+    this._tone(base * 1.35, 0.055, 'triangle', 0.04, base * 1.75, 0.02);
+  }
+
+  // Deep realistic trunk thump + rustling foliage burst for 1-hit tree harvest!
+  playOneHitHarvest() {
+    this.unlock();
+    this._tone(115, 0.28, 'sine', 0.22, 42);
+    this._tone(210, 0.22, 'triangle', 0.14, 95, 0.02);
+    if (this.ctx && this.noiseBuffer && this.enabled) {
+      const t = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(950, t);
+      f.frequency.exponentialRampToValueAtTime(340, t + 0.45);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.52);
+      src.connect(f); f.connect(g); g.connect(this.ctx.destination);
+      src.start(t); src.stop(t + 0.55);
     }
-    const base = 360 + Math.min(combo, 12) * 32 + Math.random() * 40;
-    this._tone(base, 0.09, 'sine', 0.13, base * 1.62);
-    this._tone(base * 1.48, 0.06, 'triangle', 0.055, base * 2.05, 0.028);
+    [440, 554, 659, 880].forEach((fr, i) => this._tone(fr, 0.2, 'triangle', 0.08, fr * 1.05, 0.08 + i * 0.045));
   }
 
-  playTeleport() {
+  playVehicleDoor(entering = true) {
     this.unlock();
-    this._tone(260, 0.25, 'sine', 0.11, 780, 0);
-    this._tone(520, 0.28, 'triangle', 0.08, 1040, 0.06);
-  }
-
-  playBoost() {
-    this.unlock();
-    [440, 659, 880, 1174].forEach((f, i) => this._tone(f, 0.16, 'sine', 0.1, f * 1.08, i * 0.05));
-  }
-
-  playAchievement() {
-    this.unlock();
-    [523, 659, 784, 1046, 1318].forEach((f, i) => this._tone(f, 0.25, 'triangle', 0.12, null, i * 0.07));
-  }
-
-  playQuest() {
-    this.unlock();
-    [523, 659, 784, 1046].forEach((f, i) => this._tone(f, 0.2, 'triangle', 0.11, null, i * 0.075));
+    this._tone(entering ? 140 : 185, 0.09, 'triangle', 0.12, entering ? 92 : 110);
+    this._tone(entering ? 240 : 150, 0.08, 'sine', 0.08, entering ? 310 : 105, 0.06);
   }
 
   playSell() {
     this.unlock();
-    [523, 659, 784, 1046].forEach((f, i) => this._tone(f, 0.14, 'triangle', 0.12, f * 1.04, i * 0.055));
+    [523, 659, 784, 1046].forEach((f, i) => this._tone(f, 0.13, 'triangle', 0.1, f * 1.03, i * 0.05));
   }
 
   playBuyGear() {
     this.unlock();
-    [330, 440, 554, 659, 880].forEach((f, i) => this._tone(f, 0.18, 'triangle', 0.11, null, i * 0.06));
+    [330, 440, 554, 659, 880].forEach((f, i) => this._tone(f, 0.17, 'triangle', 0.1, null, i * 0.055));
   }
 
   playEquip() {
     this.unlock();
-    this._tone(240, 0.08, 'triangle', 0.09, 360);
+    this._tone(220, 0.07, 'triangle', 0.08, 330);
   }
 
   playUnlockGarden() {
     this.unlock();
-    [392, 523, 659, 784, 1046, 1318].forEach((f, i) => this._tone(f, 0.32, 'triangle', 0.13, f * 1.02, i * 0.09));
-  }
-
-  playJump() {
-    this.unlock();
-    this._tone(180, 0.14, 'sine', 0.09, 330);
-  }
-
-  playSting() {
-    this.unlock();
-    this._tone(160, 0.25, 'sawtooth', 0.11, 75);
-    this._tone(112, 0.2, 'square', 0.05, 62, 0.04);
+    [392, 523, 659, 784, 1046].forEach((f, i) => this._tone(f, 0.3, 'triangle', 0.11, f * 1.02, i * 0.085));
   }
 
   playError() {
     this.unlock();
-    this._tone(260, 0.1, 'triangle', 0.09, 190);
-    this._tone(190, 0.14, 'triangle', 0.09, 150, 0.09);
+    this._tone(230, 0.09, 'triangle', 0.08, 175);
+    this._tone(175, 0.12, 'triangle', 0.08, 140, 0.08);
   }
 
   playStep(sprinting = false) {
     if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
     const now = performance.now();
-    if (now - this.lastStep < (sprinting ? 275 : 430)) return;
+    if (now - this.lastStep < (sprinting ? 290 : 450)) return;
     this.lastStep = now;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 300 + Math.random() * 140;
+    filter.frequency.value = 260 + Math.random() * 110;
     const g = this.ctx.createGain();
     const t = this.ctx.currentTime;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(sprinting ? 0.05 : 0.032, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    g.gain.linearRampToValueAtTime(sprinting ? 0.048 : 0.028, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
     src.connect(filter);
     filter.connect(g);
     g.connect(this.ctx.destination);
@@ -181,17 +208,16 @@ export class SoundFX {
 
   playBirdChirp() {
     if (!this.enabled || !this.ctx) return;
-    const f = 1850 + Math.random() * 950;
-    this._tone(f, 0.065, 'sine', 0.018, f * 1.25);
-    this._tone(f * 1.12, 0.08, 'sine', 0.014, f * 0.92, 0.11);
+    const f = 1900 + Math.random() * 850;
+    this._tone(f, 0.06, 'sine', 0.015, f * 1.22);
+    this._tone(f * 1.1, 0.075, 'sine', 0.012, f * 0.92, 0.1);
   }
 
-  // Warm sunset / dusk evening cricket trill!
   playCricket() {
     if (!this.enabled || !this.ctx) return;
-    const f = 3700 + Math.random() * 550;
+    const f = 3850 + Math.random() * 480;
     for (let i = 0; i < 4; i++) {
-      this._tone(f, 0.035, 'sine', 0.011, f * 1.01, i * 0.055);
+      this._tone(f, 0.032, 'sine', 0.009, f * 1.01, i * 0.055);
     }
   }
 }

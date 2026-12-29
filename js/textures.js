@@ -7,7 +7,7 @@ function makeCanvas(w, h) {
   return [c, c.getContext('2d')];
 }
 
-function finalizeTex(c, { repeatX = 1, repeatY = 1, srgb = true, clamp = false, aniso = 4 } = {}) {
+function finalizeTex(c, { repeatX = 1, repeatY = 1, srgb = true, clamp = false, aniso = 8 } = {}) {
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = aniso;
   if (clamp) {
@@ -22,532 +22,656 @@ function finalizeTex(c, { repeatX = 1, repeatY = 1, srgb = true, clamp = false, 
   return tex;
 }
 
-// ---------- Lush Painterly Meadow Grass ----------
+// ---------- Photorealistic Loamy Meadow & Grass Detail ----------
 export function createGrassDetailTexture() {
   const [c, ctx] = makeCanvas(512, 512);
-  ctx.fillStyle = '#dce6d2';
+  ctx.fillStyle = '#c8ceb8';
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 460; i++) {
+  // Earthy soil & moss variation patches
+  for (let i = 0; i < 520; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
-    const r = 12 + Math.random() * 36;
+    const r = 10 + Math.random() * 34;
     const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    const bright = Math.random() > 0.45;
-    g.addColorStop(0, bright ? 'rgba(255,252,222,0.18)' : 'rgba(28,62,20,0.16)');
+    const pick = Math.random();
+    if (pick > 0.65) g.addColorStop(0, 'rgba(218,210,175,0.22)');
+    else if (pick > 0.3) g.addColorStop(0, 'rgba(72,88,52,0.18)');
+    else g.addColorStop(0, 'rgba(92,74,52,0.2)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
-  for (let i = 0; i < 4200; i++) {
+
+  // Fine natural grass blades (olive, sage, dry straw, dark shadow blades)
+  for (let i = 0; i < 6200; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
-    const h = 6 + Math.random() * 14;
-    const lean = (Math.random() - 0.5) * 9;
-    const shade = Math.random();
+    const h = 4 + Math.random() * 11;
+    const lean = (Math.random() - 0.5) * 7;
+    const t = Math.random();
     ctx.strokeStyle =
-      shade > 0.65 ? 'rgba(252,250,200,0.24)' : shade > 0.25 ? 'rgba(58,108,36,0.17)' : 'rgba(24,52,16,0.2)';
-    ctx.lineWidth = 1.2 + Math.random() * 1.1;
+      t > 0.78 ? 'rgba(210,196,144,0.26)' :
+      t > 0.42 ? 'rgba(96,118,64,0.24)' :
+      t > 0.16 ? 'rgba(54,72,38,0.24)' :
+      'rgba(34,46,24,0.28)';
+    ctx.lineWidth = 0.8 + Math.random() * 0.9;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + lean * 0.45, y - h * 0.55, x + lean, y - h);
+    ctx.quadraticCurveTo(x + lean * 0.4, y - h * 0.5, x + lean, y - h);
     ctx.stroke();
   }
-  for (let i = 0; i < 260; i++) {
-    ctx.fillStyle = Math.random() > 0.85 ? 'rgba(255,252,220,0.36)' : 'rgba(195,232,140,0.24)';
-    ctx.beginPath(); ctx.arc(Math.random() * 512, Math.random() * 512, 1.5 + Math.random() * 1.8, 0, Math.PI * 2); ctx.fill();
+
+  // Subtle pebbles & soil grit
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(130,118,98,0.24)' : 'rgba(65,55,44,0.22)';
+    ctx.beginPath();
+    ctx.arc(Math.random() * 512, Math.random() * 512, 0.8 + Math.random() * 1.4, 0, Math.PI * 2);
+    ctx.fill();
   }
-  return finalizeTex(c, { repeatX: 98, repeatY: 98, aniso: 6 });
+  return finalizeTex(c, { repeatX: 72, repeatY: 72, aniso: 8 });
 }
 
-// ---------- Painterly Canopy Leaf Clusters ----------
-export function createFoliageTexture(baseHex = '#3e8c32', lightHex = '#72bf46', darkHex = '#1f4f1c') {
-  const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 256, 256);
+// ---------- Realistic Botanical Leaf Canopy Texture ----------
+export function createFoliageTexture(baseHex = '#3c572b', lightHex = '#6c8743', darkHex = '#1d2d15') {
+  const [c, ctx] = makeCanvas(512, 512);
+  ctx.fillStyle = darkHex;
+  ctx.fillRect(0, 0, 512, 512);
 
+  // Subtle twig network underneath leaves
+  ctx.strokeStyle = 'rgba(42,30,18,0.55)';
+  ctx.lineWidth = 2.4;
+  for (let i = 0; i < 45; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const ang = Math.random() * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(ang) * 44, y + Math.sin(ang) * 44);
+    ctx.stroke();
+  }
+
+  const drawLeaf = (x, y, rx, ry, rot, fill, alpha, vein) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(-rx, 0);
+    ctx.quadraticCurveTo(0, -ry, rx, 0);
+    ctx.quadraticCurveTo(0, ry, -rx, 0);
+    ctx.fill();
+    if (vein) {
+      ctx.strokeStyle = 'rgba(220,232,180,0.22)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-rx * 0.85, 0);
+      ctx.lineTo(rx * 0.82, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  for (let i = 0; i < 620; i++) {
+    drawLeaf(Math.random() * 512, Math.random() * 512, 11 + Math.random() * 9, 5 + Math.random() * 4, Math.random() * Math.PI * 2, darkHex, 0.72, false);
+  }
+  for (let i = 0; i < 760; i++) {
+    drawLeaf(Math.random() * 512, Math.random() * 512, 10 + Math.random() * 8, 4.6 + Math.random() * 3.6, Math.random() * Math.PI * 2, baseHex, 0.86, true);
+  }
   for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = darkHex;
-    ctx.globalAlpha = 0.26 + Math.random() * 0.3;
-    ctx.save();
-    ctx.translate(Math.random() * 256, Math.random() * 256);
-    ctx.rotate(Math.random() * Math.PI * 2);
-    ctx.beginPath(); ctx.ellipse(0, 0, 10 + Math.random() * 10, 6 + Math.random() * 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-  for (let i = 0; i < 440; i++) {
-    ctx.fillStyle = baseHex;
-    ctx.globalAlpha = 0.58;
-    ctx.save();
-    ctx.translate(Math.random() * 256, Math.random() * 256);
-    ctx.rotate(Math.random() * Math.PI * 2);
-    ctx.beginPath(); ctx.ellipse(0, 0, 9 + Math.random() * 8, 5 + Math.random() * 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-  for (let i = 0; i < 360; i++) {
-    ctx.fillStyle = lightHex;
-    ctx.globalAlpha = 0.38 + Math.random() * 0.34;
-    ctx.save();
-    ctx.translate(Math.random() * 256, Math.random() * 256);
-    ctx.rotate(Math.random() * Math.PI * 2);
-    ctx.beginPath(); ctx.ellipse(0, 0, 7 + Math.random() * 6, 4 + Math.random() * 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    drawLeaf(Math.random() * 512, Math.random() * 512, 8 + Math.random() * 6, 3.8 + Math.random() * 3, Math.random() * Math.PI * 2, lightHex, 0.68, true);
   }
   ctx.globalAlpha = 1;
-  return finalizeTex(c, { repeatX: 2, repeatY: 2 });
+  return finalizeTex(c, { repeatX: 2, repeatY: 2, aniso: 8 });
 }
 
-// ---------- Grass Blade Card ----------
+// ---------- Realistic Cutout Leaf-Spray Card for Organic Tree Silhouette ----------
+export function createLeafSprayTexture(baseHex = '#466432', lightHex = '#7c964c', darkHex = '#223319') {
+  const [c, ctx] = makeCanvas(256, 256);
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Dark inner branch twigs
+  ctx.strokeStyle = '#3b2b1c';
+  ctx.lineWidth = 3;
+  for (let b = 0; b < 6; b++) {
+    const a = (b / 6) * Math.PI * 2 + 0.25;
+    ctx.beginPath();
+    ctx.moveTo(128, 128);
+    ctx.quadraticCurveTo(128 + Math.cos(a + 0.2) * 44, 128 + Math.sin(a + 0.2) * 44, 128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92);
+    ctx.stroke();
+  }
+
+  for (let i = 0; i < 92; i++) {
+    const r = Math.sqrt(Math.random()) * 98;
+    const a = Math.random() * Math.PI * 2;
+    const x = 128 + Math.cos(a) * r;
+    const y = 128 + Math.sin(a) * r;
+    const rx = 14 + Math.random() * 11;
+    const ry = 6.5 + Math.random() * 4.5;
+    const rot = a + (Math.random() - 0.5) * 1.1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    const shade = Math.random();
+    ctx.fillStyle = shade > 0.65 ? lightHex : shade > 0.25 ? baseHex : darkHex;
+    ctx.beginPath();
+    ctx.moveTo(-rx, 0);
+    ctx.quadraticCurveTo(0, -ry, rx, 0);
+    ctx.quadraticCurveTo(0, ry, -rx, 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(22,32,14,0.35)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(-rx * 0.8, 0); ctx.lineTo(rx * 0.75, 0); ctx.stroke();
+    ctx.restore();
+  }
+  return finalizeTex(c, { clamp: true, aniso: 4 });
+}
+
+// ---------- Realistic Wild Grass Tuft Card ----------
 export function createGrassCardTexture() {
   const [c, ctx] = makeCanvas(128, 128);
   ctx.clearRect(0, 0, 128, 128);
   const blades = [
-    { x: 18, h: 74, lean: -14, w: 12 },
-    { x: 36, h: 98, lean: -6, w: 13 },
-    { x: 56, h: 112, lean: 4, w: 14 },
-    { x: 76, h: 102, lean: 12, w: 13 },
-    { x: 96, h: 80, lean: 18, w: 12 },
-    { x: 64, h: 88, lean: -18, w: 11 },
+    { x: 16, h: 72, lean: -16, w: 8 },
+    { x: 30, h: 94, lean: -9, w: 9 },
+    { x: 46, h: 112, lean: -2, w: 9 },
+    { x: 64, h: 116, lean: 5, w: 10 },
+    { x: 82, h: 98, lean: 12, w: 9 },
+    { x: 98, h: 78, lean: 18, w: 8 },
+    { x: 54, h: 86, lean: -18, w: 8 },
+    { x: 74, h: 84, lean: 16, w: 7 },
   ];
-  blades.forEach((b) => {
+  blades.forEach((b, idx) => {
     const g = ctx.createLinearGradient(b.x, 128, b.x + b.lean, 128 - b.h);
-    g.addColorStop(0, '#2a551c');
-    g.addColorStop(0.55, '#5ca336');
-    g.addColorStop(1, '#c7e862');
+    g.addColorStop(0, '#273519');
+    g.addColorStop(0.55, idx % 3 === 0 ? '#6e7b3f' : '#4d652d');
+    g.addColorStop(1, idx % 3 === 0 ? '#b7a96a' : '#8b9952');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(b.x - b.w * 0.5, 128);
-    ctx.quadraticCurveTo(b.x + b.lean * 0.35 - b.w * 0.25, 128 - b.h * 0.55, b.x + b.lean, 128 - b.h);
-    ctx.quadraticCurveTo(b.x + b.lean * 0.35 + b.w * 0.35, 128 - b.h * 0.55, b.x + b.w * 0.5, 128);
+    ctx.moveTo(b.x - b.w * 0.45, 128);
+    ctx.quadraticCurveTo(b.x + b.lean * 0.35 - b.w * 0.2, 128 - b.h * 0.55, b.x + b.lean, 128 - b.h);
+    ctx.quadraticCurveTo(b.x + b.lean * 0.4 + b.w * 0.2, 128 - b.h * 0.55, b.x + b.w * 0.45, 128);
     ctx.closePath();
     ctx.fill();
   });
-  return finalizeTex(c, { clamp: true });
+  return finalizeTex(c, { clamp: true, aniso: 4 });
 }
 
-// ---------- Soft Contact AO Shadow Disc ----------
+// ---------- Ground Contact Ambient Occlusion Disc ----------
 export function createContactShadowTexture() {
   const [c, ctx] = makeCanvas(128, 128);
-  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
-  g.addColorStop(0, 'rgba(12, 20, 14, 0.58)');
-  g.addColorStop(0.45, 'rgba(14, 22, 16, 0.34)');
-  g.addColorStop(0.78, 'rgba(14, 22, 16, 0.10)');
-  g.addColorStop(1, 'rgba(14, 22, 16, 0)');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+  g.addColorStop(0, 'rgba(10, 14, 8, 0.72)');
+  g.addColorStop(0.45, 'rgba(12, 16, 10, 0.42)');
+  g.addColorStop(0.78, 'rgba(14, 18, 12, 0.14)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
-  return finalizeTex(c, { clamp: true });
+  return finalizeTex(c, { clamp: true, srgb: false, aniso: 2 });
 }
 
-// ---------- Architectural Wall-Base Ambient Occlusion Skirt ----------
+// ---------- Wall-Base Ambient Occlusion Strip ----------
 export function createWallAOTexture() {
-  const [c, ctx] = makeCanvas(64, 128);
+  const [c, ctx] = makeCanvas(32, 128);
   const g = ctx.createLinearGradient(0, 128, 0, 0);
-  g.addColorStop(0, 'rgba(18, 14, 12, 0.52)');
-  g.addColorStop(0.35, 'rgba(18, 14, 12, 0.22)');
-  g.addColorStop(1, 'rgba(18, 14, 12, 0)');
+  g.addColorStop(0, 'rgba(12, 10, 8, 0.65)');
+  g.addColorStop(0.4, 'rgba(14, 12, 10, 0.25)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 128);
-  return finalizeTex(c, { clamp: true });
+  ctx.fillRect(0, 0, 32, 128);
+  return finalizeTex(c, { clamp: true, srgb: false, aniso: 2 });
 }
 
 // ---------- Warm Lantern Halo Glow ----------
 export function createLanternGlowTexture() {
   const [c, ctx] = makeCanvas(128, 128);
-  const g = ctx.createRadialGradient(64, 64, 3, 64, 64, 60);
-  g.addColorStop(0, 'rgba(255, 245, 200, 0.95)');
-  g.addColorStop(0.25, 'rgba(255, 200, 100, 0.58)');
-  g.addColorStop(0.6, 'rgba(255, 160, 60, 0.18)');
-  g.addColorStop(1, 'rgba(255, 140, 40, 0)');
+  const g = ctx.createRadialGradient(64, 64, 3, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255, 240, 200, 0.92)');
+  g.addColorStop(0.22, 'rgba(255, 195, 105, 0.48)');
+  g.addColorStop(0.55, 'rgba(235, 130, 52, 0.14)');
+  g.addColorStop(1, 'rgba(235, 130, 52, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
-  return finalizeTex(c, { clamp: true });
+  return finalizeTex(c, { clamp: true, aniso: 2 });
 }
 
 // ---------- Chimney Smoke Puff ----------
 export function createSmokeTexture() {
-  const [c, ctx] = makeCanvas(64, 64);
-  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  g.addColorStop(0, 'rgba(250, 240, 232, 0.65)');
-  g.addColorStop(0.5, 'rgba(230, 220, 215, 0.28)');
-  g.addColorStop(1, 'rgba(220, 215, 210, 0)');
+  const [c, ctx] = makeCanvas(128, 128);
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+  g.addColorStop(0, 'rgba(232, 224, 214, 0.48)');
+  g.addColorStop(0.5, 'rgba(216, 206, 196, 0.2)');
+  g.addColorStop(1, 'rgba(205, 196, 188, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  return finalizeTex(c, { clamp: true });
+  ctx.fillRect(0, 0, 128, 128);
+  return finalizeTex(c, { clamp: true, aniso: 2 });
 }
 
-// ---------- Vertical Light Beam / Sunset God-Ray ----------
-export function createLightBeamTexture() {
-  const [c, ctx] = makeCanvas(64, 256);
-  const g = ctx.createLinearGradient(0, 256, 0, 0);
-  g.addColorStop(0, 'rgba(255,255,255,0.60)');
-  g.addColorStop(0.28, 'rgba(255,255,255,0.22)');
-  g.addColorStop(0.75, 'rgba(255,255,255,0.04)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 256);
-  return finalizeTex(c, { clamp: true });
-}
-
-// ---------- Artisanal Cobblestones ----------
+// ---------- Natural Limestone Cobblestone Courtyard ----------
 export function createCobbleTexture() {
   const [c, ctx] = makeCanvas(512, 512);
-  ctx.fillStyle = '#686256';
+  ctx.fillStyle = '#5c5548';
   ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 210; i++) {
-    ctx.fillStyle = 'rgba(72,110,48,0.28)';
-    ctx.beginPath(); ctx.arc(Math.random() * 512, Math.random() * 512, 5 + Math.random() * 12, 0, Math.PI * 2); ctx.fill();
-  }
-  const rows = 9;
-  const rh = 512 / rows;
+  const rows = 10;
+  const rowH = 512 / rows;
   for (let r = 0; r < rows; r++) {
-    const cols = 7;
-    const cw = 512 / cols;
-    const off = r % 2 === 0 ? 0 : cw * 0.5;
-    for (let col = -1; col <= cols; col++) {
-      const x = col * cw + off + 4;
-      const y = r * rh + 4;
-      const w = cw - 8;
-      const h = rh - 8;
-      const base = 166 + Math.floor(Math.random() * 46);
-      const warm = Math.floor(Math.random() * 22);
-      const g = ctx.createLinearGradient(x, y, x, y + h);
-      g.addColorStop(0, `rgb(${base + warm + 18},${base + 15},${base})`);
-      g.addColorStop(0.68, `rgb(${base + warm},${base + 2},${base - 14})`);
-      g.addColorStop(1, `rgb(${base - 26},${base - 26},${base - 38})`);
+    const offset = (r % 2) * 32;
+    let x = -offset;
+    while (x < 512) {
+      const w = 44 + ((r * 37 + Math.floor(x) * 17) % 34);
+      const v = 132 + ((r * 41 + Math.floor(x) * 19) % 44);
+      const warm = ((r * 13 + Math.floor(x)) % 18) - 6;
+      const g = ctx.createLinearGradient(x, r * rowH, x, (r + 1) * rowH);
+      g.addColorStop(0, `rgb(${v + warm + 10},${v + 5},${v - 6})`);
+      g.addColorStop(1, `rgb(${v + warm - 14},${v - 16},${v - 24})`);
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill();
-      ctx.strokeStyle = 'rgba(42,38,32,0.34)';
-      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(x + 3, r * rowH + 3, w - 6, rowH - 6, 7);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(32,28,22,0.52)';
+      ctx.lineWidth = 2;
       ctx.stroke();
-      for (let s = 0; s < 16; s++) {
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,250,235,0.18)' : 'rgba(55,48,40,0.18)';
-        ctx.beginPath(); ctx.arc(x + 6 + Math.random() * (w - 12), y + 6 + Math.random() * (h - 12), 1.5 + Math.random() * 2.4, 0, Math.PI * 2); ctx.fill();
-      }
+      x += w;
     }
+  }
+  // Subtle crevice moss & grit
+  for (let i = 0; i < 600; i++) {
+    ctx.fillStyle = Math.random() > 0.72 ? 'rgba(66,82,42,0.18)' : 'rgba(38,34,28,0.12)';
+    ctx.beginPath();
+    ctx.arc(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 3.5, 0, Math.PI * 2);
+    ctx.fill();
   }
   return finalizeTex(c, { repeatX: 7, repeatY: 7, aniso: 8 });
 }
 
-export function createCobbleBumpTexture() {
-  const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#303030';
-  ctx.fillRect(0, 0, 256, 256);
-  const rows = 8;
+// ---------- Stacked Estate Stone Wall Texture ----------
+export function createStoneWallTexture() {
+  const [c, ctx] = makeCanvas(512, 256);
+  ctx.fillStyle = '#4c463d';
+  ctx.fillRect(0, 0, 512, 256);
+  const rows = 7;
   const rh = 256 / rows;
   for (let r = 0; r < rows; r++) {
-    const cols = 6;
-    const cw = 256 / cols;
-    const off = r % 2 === 0 ? 0 : cw * 0.5;
-    for (let col = -1; col <= cols; col++) {
-      const x = col * cw + off + 3;
-      const y = r * rh + 3;
-      const w = cw - 6;
-      const h = rh - 6;
-      const g = ctx.createRadialGradient(x + w * 0.5, y + h * 0.45, 2, x + w * 0.5, y + h * 0.5, w * 0.7);
-      g.addColorStop(0, '#f0f0f0');
-      g.addColorStop(0.75, '#b0b0b0');
-      g.addColorStop(1, '#505050');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill();
+    let x = -(r % 2) * 30;
+    while (x < 512) {
+      const w = 52 + ((r * 53 + Math.floor(x) * 11) % 48);
+      const l = 118 + ((r * 29 + Math.floor(x) * 17) % 48);
+      ctx.fillStyle = `rgb(${l + 8},${l + 2},${l - 8})`;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, r * rh + 2, w - 4, rh - 4, 5);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(26,22,18,0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      x += w;
     }
   }
-  return finalizeTex(c, { repeatX: 2, repeatY: 2, srgb: false });
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = Math.random() > 0.65 ? 'rgba(58,72,36,0.2)' : 'rgba(28,24,20,0.16)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 256, 3 + Math.random() * 6, 2 + Math.random() * 4);
+  }
+  return finalizeTex(c, { repeatX: 3, repeatY: 1, aniso: 8 });
 }
 
-// ---------- Furrowed Bark ----------
+// ---------- Deep Furrowed Photorealistic Tree Bark + Bump ----------
 export function createBarkTexture() {
   const [c, ctx] = makeCanvas(256, 512);
-  ctx.fillStyle = '#5a3d2d';
+  ctx.fillStyle = '#3f3023';
   ctx.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 340; i++) {
+  for (let i = 0; i < 360; i++) {
     const x = Math.random() * 256;
-    const w = 2 + Math.random() * 6;
-    ctx.fillStyle = Math.random() > 0.4 ? 'rgba(30,16,10,0.52)' : 'rgba(150,112,82,0.34)';
-    ctx.fillRect(x, 0, w, 512);
+    const w = 1.5 + Math.random() * 6.5;
+    const dark = Math.random() > 0.42;
+    ctx.fillStyle = dark ? 'rgba(24,16,11,0.56)' : 'rgba(104,88,68,0.34)';
+    ctx.fillRect(x, Math.random() * 512, w, 34 + Math.random() * 140);
   }
-  for (let i = 0; i < 420; i++) {
-    ctx.fillStyle = Math.random() > 0.85 ? 'rgba(92,126,56,0.22)' : 'rgba(22,10,6,0.38)';
-    ctx.fillRect(Math.random() * 256, Math.random() * 512, 3 + Math.random() * 7, 14 + Math.random() * 44);
+  // Fine horizontal bark cracks & mossy lichen flecks
+  for (let i = 0; i < 120; i++) {
+    ctx.fillStyle = 'rgba(84,96,62,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 256, Math.random() * 512, 4 + Math.random() * 8, 2 + Math.random() * 3, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
-  return finalizeTex(c, { repeatX: 2, repeatY: 2 });
+  return finalizeTex(c, { repeatX: 2, repeatY: 3, aniso: 8 });
 }
 
-// ---------- Wood, Shingles, Plaid Shirt, Burlap, Wicker, Metal ----------
-export function createWoodTexture(base = '#96643a') {
+export function createBarkBumpTexture() {
+  const [c, ctx] = makeCanvas(128, 256);
+  ctx.fillStyle = '#787878';
+  ctx.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 240; i++) {
+    const v = Math.random() > 0.45 ? 36 : 196;
+    ctx.fillStyle = `rgba(${v},${v},${v},0.48)`;
+    ctx.fillRect(Math.random() * 128, Math.random() * 256, 2 + Math.random() * 5, 22 + Math.random() * 85);
+  }
+  return finalizeTex(c, { repeatX: 2, repeatY: 3, srgb: false, aniso: 4 });
+}
+
+// ---------- Weathered Cedar Wood Planks ----------
+export function createWoodTexture(base = '#6f4e32') {
   const [c, ctx] = makeCanvas(256, 256);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, 256, 256);
-  const plankH = 42;
-  for (let y = 0; y < 256; y += plankH) {
-    const tint = (Math.random() - 0.5) * 20;
-    ctx.fillStyle = tint > 0 ? `rgba(255,230,195,${tint / 200})` : `rgba(30,15,5,${-tint / 150})`;
-    ctx.fillRect(0, y, 256, plankH);
-    ctx.fillStyle = 'rgba(28,14,5,0.48)';
-    ctx.fillRect(0, y, 256, 3);
-    for (let i = 0; i < 42; i++) {
-      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,220,175,0.1)' : 'rgba(42,22,8,0.16)';
-      ctx.fillRect(0, y + 3 + Math.random() * (plankH - 5), 256, 1.5);
-    }
-    ctx.fillStyle = '#2d2622';
-    ctx.beginPath(); ctx.arc(14, y + 11, 2.3, 0, Math.PI * 2); ctx.arc(14, y + plankH - 11, 2.3, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 6; i++) {
+    const y = i * (256 / 6);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,235,205,0.06)' : 'rgba(22,12,6,0.09)';
+    ctx.fillRect(0, y, 256, 256 / 6);
+    ctx.fillStyle = 'rgba(22,12,6,0.52)';
+    ctx.fillRect(0, y, 256, 2.2);
   }
-  return finalizeTex(c);
+  for (let i = 0; i < 220; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(24,14,6,0.16)' : 'rgba(220,185,140,0.1)';
+    ctx.fillRect(0, Math.random() * 256, 256, 1 + Math.random() * 2);
+  }
+  return finalizeTex(c, { repeatX: 2, repeatY: 2, aniso: 6 });
 }
 
-export function createPlaidTexture(base = '#b91c1c', stripe = '#1e3a5f') {
-  const [c, ctx] = makeCanvas(128, 128);
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = stripe;
-  ctx.globalAlpha = 0.45;
-  for (let x = 0; x < 128; x += 32) ctx.fillRect(x, 0, 10, 128);
-  for (let y = 0; y < 128; y += 32) ctx.fillRect(0, y, 128, 10);
-  ctx.fillStyle = '#fff5e0';
-  ctx.globalAlpha = 0.25;
-  for (let x = 16; x < 128; x += 32) ctx.fillRect(x, 0, 2, 128);
-  for (let y = 16; y < 128; y += 32) ctx.fillRect(0, y, 128, 2);
-  ctx.globalAlpha = 1;
-  return finalizeTex(c, { repeatX: 2, repeatY: 2 });
-}
-
-export function createShingleTexture(baseHex = '#a83226', darkHex = '#6e1e15') {
+// ---------- Weathered Terracotta Clay Roof Shingles ----------
+export function createShingleTexture(baseHex = '#6e3422', darkHex = '#421d12', lightHex = '#8c4b34') {
   const [c, ctx] = makeCanvas(256, 256);
   ctx.fillStyle = darkHex;
   ctx.fillRect(0, 0, 256, 256);
   const rows = 8;
+  const cols = 7;
   const rh = 256 / rows;
+  const cw = 256 / cols;
   for (let r = 0; r < rows; r++) {
-    const cols = 6;
-    const cw = 256 / cols;
-    const off = r % 2 === 0 ? 0 : cw * 0.5;
+    const ox = (r % 2) * (cw * 0.5);
     for (let col = -1; col <= cols; col++) {
-      const x = col * cw + off;
+      const x = col * cw + ox;
       const y = r * rh;
       const g = ctx.createLinearGradient(x, y, x, y + rh);
-      g.addColorStop(0, baseHex);
+      g.addColorStop(0, ((r + col) % 3 === 0) ? lightHex : baseHex);
       g.addColorStop(1, darkHex);
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.roundRect(x + 2, y + 2, cw - 4, rh - 2, [0, 0, 10, 10]); ctx.fill();
-      ctx.fillStyle = 'rgba(255,235,215,0.16)';
-      ctx.fillRect(x + 4, y + 3, cw - 8, 4);
+      ctx.beginPath();
+      ctx.roundRect(x + 1.5, y + 1, cw - 3, rh - 1.5, [2, 2, 7, 7]);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(18,8,4,0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
   }
-  return finalizeTex(c, { repeatX: 3, repeatY: 2 });
+  return finalizeTex(c, { repeatX: 3, repeatY: 2, aniso: 6 });
+}
+
+// ---------- Realistic Textiles (Linen, Denim, Leather, Burlap, Wicker, Metal, Tire) ----------
+export function createFabricTexture(baseHex = '#4a5543', weaveHex = '#384233') {
+  const [c, ctx] = makeCanvas(128, 128);
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = weaveHex;
+  for (let y = 0; y < 128; y += 3) {
+    ctx.globalAlpha = 0.24;
+    ctx.fillRect(0, y, 128, 1);
+  }
+  for (let x = 0; x < 128; x += 3) {
+    ctx.globalAlpha = 0.18;
+    ctx.fillRect(x, 0, 1, 128);
+  }
+  ctx.globalAlpha = 1;
+  return finalizeTex(c, { repeatX: 3, repeatY: 3, aniso: 4 });
+}
+
+export function createDenimTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  ctx.fillStyle = '#2d3d52';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = 'rgba(195,212,235,0.16)';
+  ctx.lineWidth = 1;
+  for (let i = -128; i < 256; i += 3) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128); ctx.stroke();
+  }
+  return finalizeTex(c, { repeatX: 3, repeatY: 3, aniso: 4 });
 }
 
 export function createBurlapTexture() {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#c4a26e';
+  ctx.fillStyle = '#a48358';
   ctx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 6) {
-    ctx.fillStyle = y % 12 === 0 ? 'rgba(84,58,28,0.28)' : 'rgba(255,240,210,0.2)';
-    ctx.fillRect(0, y, 256, 2.5);
+  for (let y = 0; y < 256; y += 5) {
+    ctx.fillStyle = y % 10 === 0 ? 'rgba(62,42,20,0.22)' : 'rgba(230,205,165,0.14)';
+    ctx.fillRect(0, y, 256, 2);
   }
-  for (let x = 0; x < 256; x += 6) {
-    ctx.fillStyle = x % 12 === 0 ? 'rgba(84,58,28,0.24)' : 'rgba(255,240,210,0.18)';
-    ctx.fillRect(x, 0, 2.5, 256);
+  for (let x = 0; x < 256; x += 5) {
+    ctx.fillStyle = x % 10 === 0 ? 'rgba(62,42,20,0.2)' : 'rgba(230,205,165,0.12)';
+    ctx.fillRect(x, 0, 2, 256);
   }
-  return finalizeTex(c, { repeatX: 2, repeatY: 2 });
+  return finalizeTex(c, { repeatX: 2, repeatY: 2, aniso: 4 });
 }
 
 export function createWickerTexture() {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#6d441b';
+  ctx.fillStyle = '#7c562c';
   ctx.fillRect(0, 0, 256, 256);
-  const sw = 32;
-  const sh = 18;
-  for (let y = 0; y < 256; y += sh) {
-    const off = (Math.floor(y / sh) % 2) * (sw * 0.5);
-    for (let x = -sw; x < 256 + sw; x += sw) {
-      const g = ctx.createLinearGradient(x + off, y, x + off, y + sh);
-      g.addColorStop(0, '#e3b065');
-      g.addColorStop(0.5, '#ba7c32');
-      g.addColorStop(1, '#754416');
+  for (let y = 0; y < 256; y += 14) {
+    for (let x = 0; x < 256; x += 28) {
+      const off = (Math.floor(y / 14) % 2) * 14;
+      const g = ctx.createLinearGradient(x + off, y, x + off, y + 12);
+      g.addColorStop(0, '#b5844a');
+      g.addColorStop(0.5, '#8c6030');
+      g.addColorStop(1, '#583716');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.roundRect(x + off + 1.5, y + 1.5, sw - 3, sh - 3, 6); ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(x + off + 1, y + 1, 26, 11, 4);
+      ctx.fill();
     }
   }
-  return finalizeTex(c, { repeatX: 2.5, repeatY: 1.5, aniso: 8 });
+  return finalizeTex(c, { repeatX: 2, repeatY: 2, aniso: 4 });
 }
 
 export function createMetalBucketTexture() {
   const [c, ctx] = makeCanvas(256, 256);
-  const g = ctx.createLinearGradient(0, 0, 256, 256);
-  g.addColorStop(0, '#9aa5b1');
-  g.addColorStop(0.45, '#e6ecf2');
-  g.addColorStop(1, '#64748b');
+  const g = ctx.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0, '#788492');
+  g.addColorStop(0.35, '#a8b4c0');
+  g.addColorStop(0.65, '#6d7885');
+  g.addColorStop(1, '#8c98a5');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(50,60,75,0.16)';
-    ctx.fillRect(Math.random() * 256, Math.random() * 256, 12 + Math.random() * 28, 1.5);
+  for (let i = 0; i < 180; i++) {
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.1)' : 'rgba(20,28,36,0.12)';
+    ctx.fillRect(0, Math.random() * 256, 256, 1);
   }
-  return finalizeTex(c);
+  return finalizeTex(c, { repeatX: 1, repeatY: 1, aniso: 4 });
 }
 
-// ---------- Painted Fruit Skin Textures ----------
+export function createTireTreadTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  ctx.fillStyle = '#1c1d20';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#2d3035';
+  for (let y = 0; y < 128; y += 16) {
+    ctx.fillRect(8, y + 2, 48, 9);
+    ctx.fillRect(72, y + 8, 48, 9);
+  }
+  return finalizeTex(c, { repeatX: 4, repeatY: 1, aniso: 4 });
+}
+
+// ---------- Photorealistic Fruit Skins ----------
 export function createAppleSkinTexture() {
   const [c, ctx] = makeCanvas(256, 256);
   const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#9e1520');
-  g.addColorStop(0.45, '#e63946');
-  g.addColorStop(0.84, '#f26a4b');
-  g.addColorStop(1, '#d29e40');
+  g.addColorStop(0, '#6e1111');
+  g.addColorStop(0.28, '#a61c1c');
+  g.addColorStop(0.72, '#8b1616');
+  g.addColorStop(1, '#58120c');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 48; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,215,120,0.16)' : 'rgba(130,15,20,0.16)';
-    ctx.fillRect(Math.random() * 256, 0, 3 + Math.random() * 8, 256);
+  // Natural Gala vertical golden-crimson blush streaks
+  for (let i = 0; i < 42; i++) {
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(218,162,72,0.16)' : 'rgba(54,8,8,0.18)';
+    ctx.fillRect(Math.random() * 256, 0, 2 + Math.random() * 7, 256);
   }
+  // Fine lenticel pores
   for (let i = 0; i < 240; i++) {
-    ctx.fillStyle = 'rgba(255,244,200,0.36)';
-    ctx.beginPath(); ctx.arc(Math.random() * 256, Math.random() * 256, 1.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(244,218,158,0.28)';
+    ctx.beginPath(); ctx.arc(Math.random() * 256, Math.random() * 256, 0.7 + Math.random() * 0.9, 0, Math.PI * 2); ctx.fill();
   }
-  return finalizeTex(c);
+  return finalizeTex(c, { clamp: true, aniso: 4 });
 }
 
 export function createPearSkinTexture() {
   const [c, ctx] = makeCanvas(256, 256);
   const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#9dc230');
-  g.addColorStop(0.55, '#c5e14f');
-  g.addColorStop(1, '#dabf50');
+  g.addColorStop(0, '#6f7c2e');
+  g.addColorStop(0.5, '#96a13a');
+  g.addColorStop(1, '#5d6822');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
-  const rg = ctx.createRadialGradient(90, 128, 10, 90, 128, 72);
-  rg.addColorStop(0, 'rgba(235,125,85,0.44)');
-  rg.addColorStop(1, 'rgba(235,125,85,0)');
-  ctx.fillStyle = rg;
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 280; i++) {
-    ctx.fillStyle = 'rgba(120,90,40,0.22)';
-    ctx.beginPath(); ctx.arc(Math.random() * 256, Math.random() * 256, 1.2, 0, Math.PI * 2); ctx.fill();
+  // Natural russeting blush & speckles
+  for (let i = 0; i < 14; i++) {
+    const rx = Math.random() * 256, ry = Math.random() * 256;
+    const rg = ctx.createRadialGradient(rx, ry, 2, rx, ry, 34);
+    rg.addColorStop(0, 'rgba(148,96,42,0.24)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(rx, ry, 34, 0, Math.PI * 2); ctx.fill();
   }
-  return finalizeTex(c);
+  for (let i = 0; i < 280; i++) {
+    ctx.fillStyle = 'rgba(72,56,22,0.34)';
+    ctx.beginPath(); ctx.arc(Math.random() * 256, Math.random() * 256, 0.7 + Math.random() * 1.1, 0, Math.PI * 2); ctx.fill();
+  }
+  return finalizeTex(c, { clamp: true, aniso: 4 });
 }
 
 export function createOrangePeelTexture() {
   const [c, ctx] = makeCanvas(256, 256);
   const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#f97316');
-  g.addColorStop(0.5, '#fb923c');
-  g.addColorStop(1, '#ea580c');
+  g.addColorStop(0, '#b94e0c');
+  g.addColorStop(0.5, '#d96614');
+  g.addColorStop(1, '#9e3f08');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1400; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,220,145,0.36)' : 'rgba(160,55,0,0.28)';
-    ctx.beginPath(); ctx.arc(Math.random() * 256, Math.random() * 256, 1.5, 0, Math.PI * 2); ctx.fill();
-  }
-  return finalizeTex(c);
-}
-
-export function createWaterTexture() {
-  const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#25a8dc';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 140; i++) {
+  for (let i = 0; i < 950; i++) {
     const x = Math.random() * 256;
     const y = Math.random() * 256;
-    const w = 18 + Math.random() * 44;
-    ctx.strokeStyle = Math.random() > 0.35 ? 'rgba(228,250,255,0.35)' : 'rgba(8,72,115,0.24)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + w * 0.5, y + (Math.random() - 0.5) * 10, x + w, y);
-    ctx.stroke();
+    ctx.fillStyle = 'rgba(110,40,4,0.28)';
+    ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,198,118,0.18)';
+    ctx.beginPath(); ctx.arc(x - 0.7, y - 0.7, 0.7, 0, Math.PI * 2); ctx.fill();
   }
-  return finalizeTex(c, { repeatX: 4, repeatY: 4 });
+  return finalizeTex(c, { clamp: true, aniso: 4 });
+}
+
+// ---------- Realistic Reflective Water & Waterfall ----------
+export function createWaterMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uTime: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(-0.78, 0.24, -0.58).normalize() },
+      uSunColor: { value: new THREE.Color(0xffb468) },
+      uDeepColor: { value: new THREE.Color(0x16323e) },
+      uShallowColor: { value: new THREE.Color(0x2e5e68) },
+    },
+    vertexShader: `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float w = sin(p.x * 0.28 + uTime * 1.4) * 0.045 + cos(p.y * 0.32 - uTime * 1.1) * 0.04;
+        p.z += w;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uDeepColor;
+      uniform vec3 uShallowColor;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float nx = cos(p.x * 0.85 + uTime * 1.8) * 0.08 + sin(p.y * 1.3 - uTime * 1.3) * 0.06;
+        float nz = sin(p.y * 0.92 + uTime * 1.5) * 0.08 + cos(p.x * 1.1 + uTime * 1.1) * 0.06;
+        vec3 N = normalize(vec3(nx, 1.0, nz));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+        vec3 H = normalize(uSunDir + V);
+        float spec = pow(max(dot(N, H), 0.0), 96.0) * 1.45;
+        float distEdge = length(vUv - 0.5) * 2.0;
+        vec3 base = mix(uDeepColor, uShallowColor, smoothstep(0.35, 0.95, distEdge));
+        vec3 skyRefl = mix(vec3(0.35, 0.42, 0.56), uSunColor * 0.95, 0.55);
+        vec3 col = mix(base, skyRefl, clamp(fresnel * 0.78 + 0.12, 0.0, 0.88)) + uSunColor * spec;
+        float alpha = mix(0.86, 0.72, smoothstep(0.75, 1.0, distEdge));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
 }
 
 export function createWaterfallTexture() {
   const [c, ctx] = makeCanvas(128, 256);
   const g = ctx.createLinearGradient(0, 0, 128, 0);
-  g.addColorStop(0, 'rgba(130,215,245,0.72)');
-  g.addColorStop(0.5, 'rgba(225,248,255,0.92)');
-  g.addColorStop(1, 'rgba(130,215,245,0.72)');
+  g.addColorStop(0, 'rgba(195,220,235,0.22)');
+  g.addColorStop(0.5, 'rgba(232,244,252,0.82)');
+  g.addColorStop(1, 'rgba(195,220,235,0.22)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 256);
-  for (let i = 0; i < 75; i++) {
-    ctx.fillStyle = Math.random() > 0.4 ? 'rgba(255,255,255,0.65)' : 'rgba(56,189,248,0.45)';
-    ctx.fillRect(Math.random() * 128, Math.random() * 256, 3 + Math.random() * 7, 28 + Math.random() * 58);
+  for (let i = 0; i < 42; i++) {
+    ctx.fillStyle = 'rgba(255,255,255,0.52)';
+    ctx.fillRect(10 + Math.random() * 108, Math.random() * 256, 2 + Math.random() * 4, 28 + Math.random() * 74);
   }
-  return finalizeTex(c, { repeatX: 1, repeatY: 2 });
+  return finalizeTex(c, { repeatX: 1, repeatY: 2, aniso: 4 });
 }
 
+// ---------- Realistic Wispy Sunset Cloud Sprite ----------
 export function createSoftCloudTexture() {
   const [c, ctx] = makeCanvas(256, 128);
   ctx.clearRect(0, 0, 256, 128);
   const puffs = [
-    [62, 78, 38],
-    [104, 60, 48],
-    [152, 58, 52],
-    [194, 78, 36],
-    [128, 76, 46],
+    [52, 74, 42, 0.58], [94, 62, 50, 0.74], [142, 58, 52, 0.76],
+    [186, 68, 44, 0.62], [216, 78, 30, 0.42], [116, 78, 46, 0.55],
   ];
-  puffs.forEach(([px, py, pr]) => {
-    const g = ctx.createRadialGradient(px, py - pr * 0.25, pr * 0.1, px, py, pr);
-    g.addColorStop(0, 'rgba(255, 245, 232, 0.96)');
-    g.addColorStop(0.6, 'rgba(248, 224, 214, 0.72)');
-    g.addColorStop(1, 'rgba(225, 198, 200, 0)');
+  for (const [x, y, r, a] of puffs) {
+    const g = ctx.createRadialGradient(x, y - r * 0.25, r * 0.08, x, y, r);
+    g.addColorStop(0, `rgba(255,232,208,${a})`);
+    g.addColorStop(0.55, `rgba(218,162,138,${a * 0.52})`);
+    g.addColorStop(1, 'rgba(165,115,108,0)');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
-  });
-  return finalizeTex(c, { clamp: true });
-}
-
-export function createSignTexture(text, bg = '#5c3c22', border = '#36210f', fg = '#fff7e4') {
-  const [c, ctx] = makeCanvas(384, 96);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 384, 96);
-  for (let i = 0; i < 16; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,235,200,0.05)' : 'rgba(0,0,0,0.06)';
-    ctx.fillRect(0, i * 6, 384, 3);
+    ctx.beginPath(); ctx.ellipse(x, y, r * 1.25, r * 0.68, 0, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, 376, 88);
-  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(10, 10, 364, 76);
-
-  ctx.fillStyle = fg;
-  ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 192, 49, 340);
-  return finalizeTex(c, { clamp: true, aniso: 8 });
+  return finalizeTex(c, { clamp: true, aniso: 2 });
 }
 
+// ---------- Dust Mote / Firefly Particle ----------
 export function createSoftParticleTexture() {
   const [c, ctx] = makeCanvas(64, 64);
-  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, 'rgba(255, 252, 224, 1)');
-  grad.addColorStop(0.32, 'rgba(255, 224, 130, 0.72)');
-  grad.addColorStop(1, 'rgba(255, 200, 90, 0)');
-  ctx.fillStyle = grad;
+  const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,244,210,1)');
+  g.addColorStop(0.35, 'rgba(255,205,120,0.48)');
+  g.addColorStop(1, 'rgba(255,180,90,0)');
+  ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
-  return finalizeTex(c, { clamp: true });
+  return finalizeTex(c, { clamp: true, aniso: 2 });
 }
 
-// ---------- Fast Sunset/Atmospheric Sky Dome GLSL Shader ----------
-export function createSkyDome(sunDir) {
-  const geo = new THREE.SphereGeometry(760, 28, 16);
+// ---------- Sharp Photorealistic Atmospheric Sunset Sky Dome ----------
+export function createSkyDome() {
+  const geo = new THREE.SphereGeometry(540, 36, 24);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color(0x2a3b6e) },
-      midColor: { value: new THREE.Color(0xc9826d) },
-      horizonColor: { value: new THREE.Color(0xffd6a0) },
-      sunColor: { value: new THREE.Color(0xffcf78) },
-      sunDir: { value: sunDir.clone().normalize() },
+      topColor: { value: new THREE.Color(0x14203b) },
+      midColor: { value: new THREE.Color(0x8a5146) },
+      horizonColor: { value: new THREE.Color(0xf2aa68) },
+      sunColor: { value: new THREE.Color(0xffe4b5) },
+      sunDir: { value: new THREE.Vector3(-0.78, 0.21, -0.58).normalize() },
     },
     vertexShader: `
-      varying vec3 vWorldDir;
+      varying vec3 vDir;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldDir = normalize(position);
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
@@ -556,17 +680,23 @@ export function createSkyDome(sunDir) {
       uniform vec3 horizonColor;
       uniform vec3 sunColor;
       uniform vec3 sunDir;
-      varying vec3 vWorldDir;
-
+      varying vec3 vDir;
       void main() {
-        vec3 d = normalize(vWorldDir);
-        float h = clamp(d.y, 0.0, 1.0);
-        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.25, h));
-        col = mix(col, topColor, smoothstep(0.22, 0.80, h));
-        float sunAmt = max(dot(d, normalize(sunDir)), 0.0);
-        col += sunColor * pow(sunAmt, 4.5) * 0.28;
-        col += sunColor * pow(sunAmt, 22.0) * 0.36;
-        col += vec3(1.0, 0.96, 0.84) * smoothstep(0.9960, 0.9986, sunAmt) * 1.4;
+        vec3 d = normalize(vDir);
+        float h = clamp(d.y, -0.1, 1.0);
+        // Sharp atmospheric Rayleigh band near horizon
+        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.24, h));
+        col = mix(col, topColor, smoothstep(0.18, 0.72, h));
+        // Subtle high-altitude sunset cirrus streaks (cheap analytic sin bands, zero loop!)
+        float band = sin(d.x * 11.0 + d.z * 7.0) * cos(d.z * 14.0 - d.x * 5.0);
+        float cirrus = smoothstep(0.06, 0.34, h) * (1.0 - smoothstep(0.36, 0.68, h)) * smoothstep(0.35, 0.92, band);
+        col = mix(col, mix(midColor * 1.15, sunColor * 0.92, 0.55), cirrus * 0.24);
+        // Mie scattering solar glow + crisp solar disc
+        float s = max(dot(d, normalize(sunDir)), 0.0);
+        float mieWide = pow(s, 6.0) * 0.34;
+        float mieTight = pow(s, 48.0) * 0.55;
+        float disc = smoothstep(0.9982, 0.9994, s) * 1.8;
+        col += sunColor * (mieWide + mieTight + disc);
         gl_FragColor = vec4(col, 1.0);
       }
     `,

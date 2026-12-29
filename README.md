@@ -1,22 +1,16 @@
-# 🌅 Altın Bahçe 3D — Gün Batımı 1080p Sürümü (v6)
+# One Million Fruit
 
-Three.js ile geliştirilmiş, **yatay (landscape) 1080p**, **1560×1560m** dev açık dünya 3D meyve toplama oyunu. Oyun doğrudan sıcak **Altın Gün Batımı** atmosferinde başlar!
+Gerçekçi 3D açık dünya meyve toplama oyunu. Birbirine bağlı üç bahçeyi aşama aşama temizleyerek **1.000.000 meyve** hedefine ulaş!
 
-## 🌍 20× Genişletilmiş 3 Dev Meyve Bahçesi (780 Ağaç • 3.120+ Meyve!)
-Her bahçe **`r = 250m` (~196.000 m²)**:
-1. **🍎 Elma Bahçesi (Batı — Açık):** 260 ağaç, `LatheGeometry` çukurlu gerçekçi elmalar, kırmızı ambar, nadir Altın Elmalar. **12 Elma → Armut Bahçesi açılır!**
-2. **🍐 Armut Bahçesi (Kuzey — 2. Aşama):** 260 ağaç, damla formlu armutlar, yeşil ambar. **18 Armut → Portakal Bahçesi açılır!**
-3. **🍊 Portakal Bahçesi (Doğu — 3. Aşama):** 260 ağaç, gözenekli parlak portakallar, turuncu ambar.
+## Özellikler
+- **Gerçekçi Grafik & Keskin Gün Batımı Ambiyansı:** `ACESFilmicToneMapping`, oyuncuyu takip eden `2048×2048` yumuşak gölge haritası, Ambient Occlusion zemin/duvar gölgeleri, yansımalı gölet shader'ı, botanik yaprak dokuları ve şelale.
+- **Yeniden Tasarlanan Gerçekçi Karakter & Yürüme Animasyonu:** Karelikten uzak, eklemli (kalça, diz, bilek, omuz, dirsek) yumuşak yürüme, koşma, toplama ve direksiyon tutma animasyonları.
+- **100 & 500 Meyveli Ağaçlar:** Normal meyve ağaçlarında **100**, dev anıt ağaçlarda **500** bireysel 3D meyve.
+- **Birbirine Bağlı Gezilebilir Vadi:** Köy Meydanı, **Elma Bahçesi → Armut Bahçesi → Portakal Bahçesi** aşamalı kapılarla açılır ve açıldıktan sonra aralarında doğrudan yürüyerek veya sürerek gidip gelinebilir (bahçe panoları yoktur).
+- **Binilebilir Toplama Arabası:** Geliştirme Kulübesinden alınan 4. ekipman (**Toplama Arabası**), direksiyonu ve ön tekerlekleri dönen, kasası topladığın meyvelerle dolan binilebilir gerçek bir 3D araçtır.
+- **Tek Vuruş Hasat Yeteneği (200 sn):** Geliştirme Kulübesinden açıldığında tek vuruşta bir ağaçtaki tüm meyveleri (100 veya 500) anında toplar (`200` saniye yeniden dolum süresi).
+- **Saf Ekran Deneyimi:** Oyun sırasında ekranda yalnızca **Hızlı Koşma** düğmesi bulunur; tüm geliştirmeler yalnızca **Geliştirme Kulübesi**'nden yapılır.
 
-## ✨ v6 Grafik, Ambient Occlusion & Özellikler
-- **Ambient Occlusion Katmanları:** Tüm ağaçlar ve binaların altında yumuşak **temas AO gölgeleri**, bina duvar diplerinde **dikey AO etek gölgesi**, ağaç taçlarında **altı gölgeli / üstü güneşli self-AO renk geçişi** ve ekran kenarı **sinematik AO vignette**.
-- **1080p Çözünürlük Modu (`1080 / SD`):** Tek tuşla tam yüksek DPI keskinlik veya performans modu.
-- **Gün Batımı Varsayılan Atmosferi:** Sıcak amber-gül gökyüzü, yanan fener haleleri, sıcacık ev pencereleri, tüten baca dumanları ve akşam **cırcır böceği ambiyansı**. (`L` / `🌅` ile Öğle/Sabah/Alacakaranlık geçişi.)
-- **Yeni Dünya & Yapılar:**
-  - **💧 Köy Çeşmesi:** İçerek **+%40 Hız Boost (25 sn)** ve enerji yenileme!
-  - **🌊 Şelaleli Zümrüt Gölet:** Akan şelale, iskele, **2 sallanan sandal**, nilüferler ve lotus çiçekleri.
-  - **🍯 Arı Kovanlığı:** Güneybatıda renkli arı kovanları.
-  - **Canlı Çiftlik:** 18 başı sallanan koyun, 12 gagalanan tavuk, 2 çiftlik evi, 2 yel değirmeni, korkuluklar, rünlü ışınlanma taşları.
-- **Üst Pusula Şeridi, Enerji Barı, 6 Başarım & 4'lü Yetenekler:**
-  - Ekipmanlar (`1`-`4`): **🪣 Kova** → **🎒 Çuval** → **🛒 El Arabası** → **🚚 Taşıma Arabası**
-  - Yetenekler (`U`): **Koşu Çizmesi**, **Uzanma Eldiveni**, **Bereket Şansı**, **Arıcı Eldiveni**
+## Kontroller
+- **PC:** `WASD` yürü/sür, `Shift` hızlı koş/turbo, `Sol Tık` veya `Boşluk` topla, `Q` veya `Sağ Tık` Tek Vuruş Hasat, `E` araca bin-in / kulübe, `V` 3./1. şahıs kamera, `L` atmosfer, `Esc` menü.
+- **Mobil:** Sol ekran sürükle yürü/sür, sağ ekran bak & dokun topla, çift dokun Tek Vuruş / araçtan in, `⚡` Hızlı Koşma.

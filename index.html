@@ -3,197 +3,110 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#7c3e2f" />
+  <meta name="theme-color" content="#1e1916" />
   <meta name="screen-orientation" content="landscape" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8C%85%3C/text%3E%3C/svg%3E" />
-  <title>Altın Bahçe 3D — Gün Batımı 1080p Sürümü</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='34' r='22' fill='%239e1c1c'/%3E%3Cpath d='M32 12 C34 5,42 4,46 8 C41 12,36 14,32 12Z' fill='%234a6b2a'/%3E%3C/svg%3E" />
+  <title>One Million Fruit</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="app">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Film-grade Ambient Occlusion Vignette & Sunset Warmth -->
+    <!-- Crisp subtle optical lens contrast & edge vignette -->
     <div id="cine-grade"></div>
 
-    <!-- Nişangah -->
-    <div id="crosshair" class="hidden">
-      <div class="ring"></div>
-      <div class="dot"></div>
+    <!-- Görünmez Mobil Dokunmatik Hareket & Bakış Bölgeleri (ekranda hiçbir görsel öğe oluşturmaz) -->
+    <div id="touch-layer" class="hidden">
+      <div id="touch-move"></div>
+      <div id="touch-look"></div>
     </div>
 
-    <div id="target-hint" class="hidden"></div>
-    <div id="interact-prompt" class="hidden"></div>
-    <div id="hurt-flash"></div>
-
-    <!-- Üst Merkez Pusula Şeridi -->
-    <div id="compass" class="hidden">
-      <div id="compass-markers"></div>
-      <div class="compass-center"></div>
-    </div>
-
-    <!-- Üst HUD -->
-    <div id="hud" class="hidden">
-      <div class="hud-left">
-        <div class="hud-row">
-          <div class="chip gold" title="Altın"><span>🪙</span><span id="hud-gold">0</span></div>
-          <div class="chip load" id="load-chip" title="Taşıma Kapasitesi">
-            <span id="hud-gear-ico">👐</span>
-            <span id="hud-load">0/8</span>
-          </div>
-          <div class="chip zone" id="zone-badge">🏡 Köy Meydanı</div>
-          <div class="chip combo hidden" id="combo-pill">🔥 <span id="combo-text">x1.5</span></div>
-          <div class="chip boost hidden" id="boost-pill">💧 <span id="boost-text">25s</span></div>
-        </div>
-
-        <div id="stage-box">
-          <div class="stage-top">
-            <span id="stage-title">🍎 Aşama 1: Elma Topla</span>
-            <span id="stage-count">0 / 12</span>
-          </div>
-          <div class="stage-bar"><div id="stage-fill"></div></div>
-          <div class="stage-sub" id="stage-sub">Sonraki: 🍐 Armut Bahçesi açılır</div>
-          <div class="side-quest">🎯 Ekstra: <span id="sq-text">15 Meyve Topla</span> (<b id="sq-prog">0/15</b>) <span class="sq-r" id="sq-rew">+85 🪙</span></div>
-          <div class="stamina-wrap" title="Enerji (Koşu)"><div id="stamina-fill"></div></div>
-        </div>
-      </div>
-
-      <div class="hud-right">
-        <div class="minimap-wrap" id="minimap-btn" title="Harita & Hızlı Seyahat (T)">
-          <canvas id="minimap" width="128" height="128"></canvas>
-          <div class="minimap-compass">K</div>
-        </div>
-        <div class="mini-actions">
-          <button id="btn-map" class="mini-btn blue" title="Harita & Işınlanma (T)">🗺️</button>
-          <button id="btn-mood" class="mini-btn" title="Zaman / Atmosfer (L)">🌅</button>
-          <button id="btn-hd" class="mini-btn" title="Çözünürlük: HD / 1080p">HD</button>
-          <button id="btn-market" class="mini-btn amber" title="Köy Pazarı — Sat (M)">🏪</button>
-          <button id="btn-workshop" class="mini-btn teal" title="Geliştirme Kulübesi (U)">🔨</button>
-          <button id="btn-cam" class="mini-btn" title="Kamera 1./3. Şahıs (V)">📷</button>
-          <button id="btn-sound" class="mini-btn" title="Sesi Aç/Kapat">🔊</button>
-          <button id="btn-menu" class="mini-btn" title="Duraklat & Başarımlar (Esc)">⏸</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4'lük Eşya Envanteri (Hotbar) -->
-    <div id="hotbar" class="hidden" aria-label="4'lük Envanter"></div>
-
-    <div id="toast-container"></div>
-
-    <div id="rotate-hint" class="hidden">
-      <span>📱↻ Daha geniş yatay görünüm için telefonu yan çevir</span>
-      <button id="rotate-dismiss" aria-label="Kapat">✕</button>
-    </div>
-
-    <!-- Mobil Dokunmatik Kontroller -->
-    <div id="touch-controls" class="hidden">
-      <div id="joystick-zone"><div id="joystick-base"><div id="joystick-knob"></div></div></div>
-      <div id="look-zone"></div>
-      <div id="touch-buttons">
-        <button id="t-sprint" class="t-btn small" aria-label="Koş">⚡</button>
-        <button id="t-jump" class="t-btn small" aria-label="Zıpla">⬆</button>
-        <button id="t-pick" class="t-btn large" aria-label="Topla">✋</button>
-      </div>
-    </div>
-
-    <div id="pc-hint" class="hidden">
-      <b>WASD</b> Yürü • <b>Shift</b> Koş • <b>Tık/E</b> Topla • <b>1-4</b> Envanter • <b>T</b> Harita • <b>M</b> Pazar • <b>U</b> Kulübe • <b>L</b> Atmosfer • <b>V</b> Kamera
-    </div>
+    <!-- EKRANDAKİ TEK GÖRÜNÜR ÖĞE: HIZLI KOŞMA -->
+    <button id="btn-sprint" class="sprint-only hidden" aria-label="Hızlı Koşma" title="Hızlı Koşma (Shift)">
+      <svg class="sprint-ring" viewBox="0 0 64 64">
+        <circle class="ring-bg" cx="32" cy="32" r="28" />
+        <circle id="sprint-arc" class="ring-fg" cx="32" cy="32" r="28" />
+      </svg>
+      <span class="sprint-icon">⚡</span>
+    </button>
 
     <!-- Başlangıç Ekranı -->
     <div id="start-overlay" class="overlay">
       <div class="modal-card start-card">
-        <div class="badge-top">🌅 GÜN BATIMI • 1560×1560m • 1080p</div>
-        <h1>🌳 Altın Bahçe 3D</h1>
+        <div class="badge-top">1.000.000 MEYVE HEDEFİ • GERÇEKÇİ 3D</div>
+        <h1>One Million Fruit</h1>
         <p class="subtitle">
-          Altın gün batımında <b>780 ağaç &amp; 3.120+ heykel meyve</b> içeren üç dev bahçeyi keşfet! Ambient Occlusion gölgeler, şelaleli gölet, arı kovanlığı, çeşme hız boostu ve başarımlar seni bekliyor.
+          Birbirine bağlı üç bahçeyi aşama aşama temizle. Normal ağaçlarda <b>100</b>, dev anıt ağaçlarda <b>500</b> meyve seni bekliyor. Tüm ekipmanları ve binilebilir hasat arabasını <b>Geliştirme Kulübesi</b>'nden aç.
         </p>
         <div class="flow-pills">
-          <span class="p-apple">1. 🍎 Elma (250m)</span>
+          <span>1. Elma Bahçesi</span>
           <span class="arrow">→</span>
-          <span class="p-pear">2. 🍐 Armut (250m)</span>
+          <span>2. Armut Bahçesi</span>
           <span class="arrow">→</span>
-          <span class="p-orange">3. 🍊 Portakal (250m)</span>
+          <span>3. Portakal Bahçesi</span>
         </div>
-        <button id="btn-play" class="primary-btn">▶ Gün Batımında Başla</button>
+        <button id="btn-play" class="primary-btn">Oyuna Başla</button>
         <div class="controls-summary">
-          <div><b>📱 Telefon:</b> Yatay tut • Mini haritaya dokun → Işınlan • <b>💧 Çeşme:</b> +%40 Hız</div>
-          <div><b>💻 PC:</b> <b>WASD</b> yürü • <b>T</b> Harita • <b>U</b> Kulübe • <b>M</b> Pazar • <b>L</b> Atmosfer</div>
+          <div><b>PC:</b> <b>WASD</b> yürü/sür • <b>Shift</b> hızlı koş • <b>Tık/Boşluk</b> topla • <b>Q/Sağ Tık</b> Tek Vuruş • <b>E</b> araba/kulübe • <b>V</b> kamera • <b>Esc</b> menü</div>
+          <div><b>Mobil:</b> Sol ekran sürükle yürü • Sağ ekran bak &amp; dokun topla • Çift dokun Tek Vuruş / araçtan in • <b>⚡</b> Hızlı Koş</div>
         </div>
       </div>
     </div>
 
-    <!-- Duraklatma & Başarımlar -->
-    <div id="pause-overlay" class="overlay hidden">
-      <div class="modal-card shop-card" style="max-width:480px;text-align:center">
-        <h2 style="margin:0 0 10px;color:#7c2d12">⏸ Duraklatıldı &amp; Başarımlar</h2>
-        <div class="stats-list">
-          <div><span>🍎 Elma / 🍐 Armut / 🍊 Portakal</span><b id="stat-mix">0 / 0 / 0</b></div>
-          <div><span>🌟 Altın Meyve &amp; 🔥 En İyi Kombo</span><b id="stat-gc">0 • x1</b></div>
-          <div><span>🪙 Toplam Kazanç</span><b id="stat-earned">0</b></div>
-        </div>
-        <div class="ach-grid" id="ach-list"></div>
-        <div class="modal-btns" style="margin-top:12px">
-          <button id="btn-resume" class="primary-btn">Devam Et</button>
-          <button id="btn-home" class="secondary-btn">Köy Meydanına Dön</button>
-          <button id="btn-reset" class="danger-btn">Oyunu Sıfırla</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pazar Standı / Ambar -->
-    <div id="market-overlay" class="overlay hidden">
-      <div class="modal-card shop-card">
-        <div class="shop-header">
-          <div>
-            <h2 id="market-title">🏪 Köy Pazarı (+%15 Bonus!)</h2>
-            <p class="shop-sub">Altınların: <b id="market-gold">0</b> 🪙</p>
-          </div>
-          <button id="btn-market-close" class="close-x" aria-label="Kapat">✕</button>
-        </div>
-        <div class="sell-list" id="sell-list"></div>
-        <div id="sell-panel">
-          <div>
-            <div class="sell-title">Toplam Yük: <span id="sell-count">0</span> meyve</div>
-            <div class="sell-breakdown" id="sell-breakdown">Bahçelerden meyve toplayıp burada sat!</div>
-          </div>
-          <button id="btn-sell-all" class="primary-btn sell-btn" disabled>Hepsini Sat (+0 🪙)</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Geliştirme Kulübesi -->
+    <!-- Geliştirme Kulübesi (Tüm geliştirmeler SADECE buradan yapılır) -->
     <div id="workshop-overlay" class="overlay hidden">
-      <div class="modal-card shop-card workshop-theme">
-        <div class="shop-header">
+      <div class="modal-card workshop-card">
+        <div class="ws-header">
           <div>
-            <h2>🔨 Geliştirme Kulübesi</h2>
-            <p class="shop-sub">Altınların: <b id="workshop-gold">0</b> 🪙</p>
+            <h2>Geliştirme Kulübesi</h2>
+            <p class="ws-sub">
+              Altın: <b id="ws-gold">0</b> • Yük: <b id="ws-load">0 / 60</b> • <span id="ws-stage">Aşama 1: Elma Bahçesi</span>
+            </p>
           </div>
-          <button id="btn-workshop-close" class="close-x" aria-label="Kapat">✕</button>
+          <div class="ws-tools">
+            <button id="ws-cam" class="icon-btn" title="Kamera 3./1. Şahıs (V)">📷</button>
+            <button id="ws-mood" class="icon-btn" title="Atmosfer (L)">🌅</button>
+            <button id="ws-sound" class="icon-btn" title="Ses">🔊</button>
+            <button id="ws-close" class="close-x" aria-label="Kapat">✕</button>
+          </div>
         </div>
+
+        <div class="million-bar-wrap">
+          <div class="million-top">
+            <span>One Million Fruit Hedefi</span>
+            <b id="ws-million-text">0 / 1.000.000</b>
+          </div>
+          <div class="million-track"><div id="ws-million-fill"></div></div>
+          <div class="stage-detail" id="ws-stage-detail">Armut Bahçesi kapısı için: 0 / 400 Elma</div>
+        </div>
+
         <div class="ws-tabs">
-          <button class="ws-tab active" data-tab="gear">🎒 Ekipmanlar (Sıralı)</button>
-          <button class="ws-tab" data-tab="skills">⚡ Yetenekler (4 adet)</button>
+          <button class="ws-tab active" data-tab="gear">Ekipmanlar (Kademeli)</button>
+          <button class="ws-tab" data-tab="skills">Yetenekler</button>
         </div>
+
         <div class="gear-grid" id="gear-list"></div>
         <div class="gear-grid hidden" id="skills-list"></div>
       </div>
     </div>
 
-    <!-- Hızlı Seyahat Haritası -->
-    <div id="map-overlay" class="overlay hidden">
-      <div class="modal-card shop-card map-theme">
-        <div class="shop-header">
-          <div>
-            <h2>🗺️ Vadi Haritası (1560×1560m)</h2>
-            <p class="shop-sub">Açık bir bölgeye dokunarak anında ışınlan!</p>
-          </div>
-          <button id="btn-map-close" class="close-x" aria-label="Kapat">✕</button>
+    <!-- Duraklatma & İstatistik Menüsü (Esc / Tab) -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="modal-card pause-card">
+        <h2>One Million Fruit</h2>
+        <div class="stats-list">
+          <div><span>Toplam Meyve Hedefi</span><b id="stat-total">0 / 1.000.000</b></div>
+          <div><span>Elma / Armut / Portakal</span><b id="stat-mix">0 / 0 / 0</b></div>
+          <div><span>Altın &amp; Mevcut Yük</span><b id="stat-gold-load">0 • 0 / 60</b></div>
+          <div><span>Tek Vuruş Hasat Durumu</span><b id="stat-onehit">Kilitli</b></div>
         </div>
-        <div class="big-map-wrap"><canvas id="big-map" width="320" height="320"></canvas></div>
-        <div class="travel-grid" id="travel-list"></div>
+        <div class="modal-btns">
+          <button id="btn-resume" class="primary-btn">Devam Et</button>
+          <button id="btn-cam-pause" class="secondary-btn">Kamera Değiştir (V)</button>
+          <button id="btn-home" class="secondary-btn">Köy Meydanına Dön</button>
+          <button id="btn-reset" class="danger-btn">Oyunu Sıfırla</button>
+        </div>
       </div>
     </div>
   </div>
