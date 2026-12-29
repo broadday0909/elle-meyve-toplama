@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Elle Meyve Toplama Oyunu</title>
+  <style>
+    :root {
+      --bg-top: #7ec8e3;
+      --bg-mid: #c2e9fb;
+      --hill-far: #7cb342;
+      --hill-near: #558b2f;
+      --panel-bg: rgba(255, 252, 244, 0.92);
+      --accent: #ef6c00;
+      --accent-dark: #c65100;
+      --text: #2e2a25;
+      --good: #2e7d32;
+      --bad: #c62828;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 58%, #e8f5e9 100%);
+      color: var(--text);
+      touch-action: none;
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD */
+    .hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: var(--panel-bg);
+      border: 2px solid rgba(46, 42, 37, 0.12);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(4px);
+    }
+
+    .pill .val {
+      color: var(--accent-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill.combo {
+      background: linear-gradient(135deg, #fff8e1, #ffe082);
+      border-color: #f9a825;
+      color: #5d4037;
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .pill.combo.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: var(--panel-bg);
+      border: 2px solid rgba(46, 42, 37, 0.12);
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      font-size: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .icon-btn:hover {
+      transform: scale(1.08);
+      background: #fff;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Overlay screens */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(25, 45, 25, 0.35);
+      backdrop-filter: blur(4px);
+      z-index: 20;
+      padding: 20px;
+      cursor: default;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      background: var(--panel-bg);
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      border-radius: 24px;
+      padding: 28px 32px;
+      max-width: 460px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+    }
+
+    .card h1 {
+      margin: 0 0 8px;
+      font-size: 32px;
+      line-height: 1.15;
+      color: #2e5e1f;
+    }
+
+    .card p.subtitle {
+      margin: 0 0 18px;
+      color: #5a5248;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .legend {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      text-align: left;
+      margin: 0 0 22px;
+      font-size: 14px;
+    }
+
+    .legend-item {
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid rgba(46, 42, 37, 0.08);
+      border-radius: 12px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-item .emoji {
+      font-size: 20px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0 22px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(46, 42, 37, 0.08);
+      border-radius: 14px;
+      padding: 12px 10px;
+    }
+
+    .stat-box .label {
+      font-size: 12px;
+      color: #6b6257;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .stat-box .num {
+      font-size: 24px;
+      font-weight: 800;
+      color: #2e5e1f;
+      margin-top: 2px;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      background: linear-gradient(180deg, #ff8f00, var(--accent));
+      color: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      padding: 13px 32px;
+      border-radius: 999px;
+      box-shadow: 0 6px 0 var(--accent-dark), 0 12px 24px rgba(239, 108, 0, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 var(--accent-dark), 0 16px 28px rgba(239, 108, 0, 0.4);
+    }
+
+    .btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 var(--accent-dark), 0 6px 12px rgba(239, 108, 0, 0.3);
+    }
+
+    .footer-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      z-index: 5;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 520px) {
+      .pill {
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+      .card {
+        padding: 22px 18px;
+      }
+      .card h1 {
+        font-size: 26px;
+      }
+      .legend {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game"></canvas>
+
+    <!-- Üst Bilgi Paneli -->
+    <div class="hud">
+      <div class="hud-group">
+        <div class="pill">🧺 Skor: <span class="val" id="score">0</span></div>
+        <div class="pill">⏱ Süre: <span class="val" id="time">60</span></div>
+        <div class="pill">❤️ <span class="val" id="lives">3</span></div>
+        <div class="pill combo" id="combo-pill">🔥 <span id="combo-text">x2 Kombo!</span></div>
+      </div>
+      <div class="hud-group">
+        <div class="pill">🏆 Rekor: <span class="val" id="best">0</span></div>
+        <button class="icon-btn" id="pause-btn" title="Duraklat (P)" aria-label="Duraklat">⏸</button>
+        <button class="icon-btn" id="sound-btn" title="Sesi Aç/Kapat" aria-label="Ses">🔊</button>
+      </div>
+    </div>
+
+    <div class="footer-hint">Meyveleri elinle tıkla veya sürükleyerek topla! Arı ve çürük elmalardan kaçın.</div>
+
+    <!-- Başlangıç Ekranı -->
+    <div class="overlay" id="start-screen">
+      <div class="card">
+        <h1>🌳 Elle Meyve Toplama</h1>
+        <p class="subtitle">
+          Ağaçlarda olgunlaşan taze meyveleri elinle topla, kombo yap ve süre bitmeden en yüksek skoru elde et!
+        </p>
+        <div class="legend">
+          <div class="legend-item"><span class="emoji">🍎🍊</span> <span>Taze Meyve: <b>+10 / +15</b></span></div>
+          <div class="legend-item"><span class="emoji">🍓🍇</span> <span>Özel Meyve: <b>+20 / +25</b></span></div>
+          <div class="legend-item"><span class="emoji">🌟</span> <span>Altın Elma: <b>+50 &amp; +3 sn</b></span></div>
+          <div class="legend-item"><span class="emoji">🐝</span> <span>Arı / Çürük: <b>-1 Can</b></span></div>
+        </div>
+        <button class="btn" id="start-btn">Oyuna Başla</button>
+      </div>
+    </div>
+
+    <!-- Duraklatma Ekranı -->
+    <div class="overlay hidden" id="pause-screen">
+      <div class="card">
+        <h1>⏸ Duraklatıldı</h1>
+        <p class="subtitle">Kaldığın yerden devam etmeye hazır mısın?</p>
+        <button class="btn" id="resume-btn">Devam Et</button>
+      </div>
+    </div>
+
+    <!-- Oyun Bitti Ekranı -->
+    <div class="overlay hidden" id="gameover-screen">
+      <div class="card">
+        <h1 id="end-title">🧺 Hasat Tamamlandı!</h1>
+        <p class="subtitle" id="end-subtitle">Harika iş çıkardın!</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="label">Skor</div>
+            <div class="num" id="final-score">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">En Yüksek</div>
+            <div class="num" id="final-best">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Toplanan Meyve</div>
+            <div class="num" id="final-picked">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">En İyi Kombo</div>
+            <div class="num" id="final-combo">x1</div>
+          </div>
+        </div>
+        <button class="btn" id="restart-btn">Tekrar Oyna</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const wrap = document.getElementById('game-wrap');
+
+      // UI refs
+      const scoreEl = document.getElementById('score');
+      const timeEl = document.getElementById('time');
+      const livesEl = document.getElementById('lives');
+      const bestEl = document.getElementById('best');
+      const comboPill = document.getElementById('combo-pill');
+      const comboText = document.getElementById('combo-text');
+      const startScreen = document.getElementById('start-screen');
+      const pauseScreen = document.getElementById('pause-screen');
+      const gameoverScreen = document.getElementById('gameover-screen');
+      const startBtn = document.getElementById('start-btn');
+      const resumeBtn = document.getElementById('resume-btn');
+      const restartBtn = document.getElementById('restart-btn');
+      const pauseBtn = document.getElementById('pause-btn');
+      const soundBtn = document.getElementById('sound-btn');
+
+      // Storage
+      const STORAGE_KEY = 'elle_meyve_toplama_best_v1';
+      let bestScore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+      bestEl.textContent = bestScore;
+
+      // Audio (Web Audio API - zero external files)
+      let soundOn = true;
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playTone(freq, duration = 0.11, type = 'sine', volume = 0.14, slideTo = null) {
+        if (!soundOn || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo !== null) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      function playPickSound(combo, isGolden) {
+        ensureAudio();
+        if (isGolden) {
+          playTone(660, 0.12, 'triangle', 0.16, 880);
+          setTimeout(() => playTone(880, 0.18, 'triangle', 0.16, 1320), 70);
+          return;
+        }
+        const base = 420 + Math.min(combo, 10) * 45;
+        playTone(base, 0.09, 'sine', 0.14, base * 1.35);
+      }
+
+      function playBadSound() {
+        ensureAudio();
+        playTone(190, 0.22, 'sawtooth', 0.12, 95);
+      }
+
+      function playStartSound() {
+        ensureAudio();
+        playTone(392, 0.1, 'triangle', 0.12);
+        setTimeout(() => playTone(523, 0.1, 'triangle', 0.12), 80);
+        setTimeout(() => playTone(659, 0.16, 'triangle', 0.14), 160);
+      }
+
+      // Game State
+      let W = 800;
+      let H = 600;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+      let score = 0;
+      let timeLeft = 60;
+      let lives = 3;
+      let pickedCount = 0;
+      let combo = 0;
+      let maxCombo = 1;
+      let comboTimer = 0;
+      let spawnTimer = 0;
+      let lastTime = 0;
+      let shakeTimer = 0;
+
+      // Entities
+      let fruits = [];
+      let particles = [];
+      let popups = [];
+      let clouds = [];
+      let leaves = [];
+      let canopies = []; // tree crown circles for placing fruits
+
+      // Hand / Pointer state
+      const hand = {
+        x: W / 2,
+        y: H / 2,
+        grabbing: false,
+        grabTimer: 0,
+        down: false,
+        visible: false,
+      };
+
+      const FRUIT_TYPES = [
+        { emoji: '🍎', name: 'Elma', points: 10, color: '#e53935', weight: 30, size: 28, kind: 'good' },
+        { emoji: '🍊', name: 'Portakal', points: 15, color: '#fb8c00', weight: 24, size: 28, kind: 'good' },
+        { emoji: '🍑', name: 'Şeftali', points: 20, color: '#ff8a65', weight: 16, size: 28, kind: 'good' },
+        { emoji: '🍓', name: 'Çilek', points: 20, color: '#d81b60', weight: 16, size: 26, kind: 'good' },
+        { emoji: '🍇', name: 'Üzüm', points: 25, color: '#8e24aa', weight: 12, size: 29, kind: 'good' },
+        { emoji: '🌟', name: 'Altın Elma', points: 50, color: '#fdd835', weight: 6, size: 30, kind: 'golden', bonusTime: 3 },
+        { emoji: '🐝', name: 'Arı', points: -15, color: '#ffb300', weight: 10, size: 26, kind: 'bad' },
+        { emoji: '🪱', name: 'Çürük', points: -10, color: '#6d4c41', weight: 8, size: 26, kind: 'bad' },
+      ];
+
+      function pickFruitType() {
+        // Gradually increase hazard chance as score grows
+        const difficulty = Math.min(score / 600, 1);
+        const pool = FRUIT_TYPES.map((t) => ({
+          ...t,
+          w: t.kind === 'bad' ? t.weight * (0.8 + difficulty * 0.9) : t.weight,
+        }));
+        const total = pool.reduce((sum, item) => sum + item.w, 0);
+        let r = Math.random() * total;
+        for (const item of pool) {
+          r -= item.w;
+          if (r <= 0) return item;
+        }
+        return pool[0];
+      }
+
+      function resize() {
+        const rect = wrap.getBoundingClientRect();
+        W = Math.max(320, rect.width);
+        H = Math.max(320, rect.height);
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        // Compute tree canopies based on screen size
+        const groundY = H * 0.82;
+        canopies = [
+          { x: W * 0.18, y: groundY - H * 0.40, r: Math.min(W * 0.17, H * 0.24) },
+          { x: W * 0.50, y: groundY - H * 0.46, r: Math.min(W * 0.22, H * 0.28) },
+          { x: W * 0.82, y: groundY - H * 0.39, r: Math.min(W * 0.17, H * 0.24) },
+        ];
+      }
+
+      function initScenery() {
+        clouds = [];
+        for (let i = 0; i < 6; i++) {
+          clouds.push({
+            x: Math.random() * W,
+            y: 45 + Math.random() * (H * 0.25),
+            s: 0.7 + Math.random() * 0.7,
+            speed: 10 + Math.random() * 14,
+          });
+        }
+        leaves = [];
+        for (let i = 0; i < 12; i++) {
+          leaves.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            vx: 10 + Math.random() * 18,
+            vy: 18 + Math.random() * 20,
+            rot: Math.random() * Math.PI * 2,
+            vr: (Math.random() - 0.5) * 2,
+            size: 6 + Math.random() * 6,
+          });
+        }
+      }
+
+      function updateHUD() {
+        scoreEl.textContent = score;
+        timeEl.textContent = Math.ceil(Math.max(0, timeLeft));
+        livesEl.textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
+        bestEl.textContent = bestScore;
+
+        if (combo >= 2 && comboTimer > 0) {
+          comboText.textContent = `x${combo} Kombo!`;
+          comboPill.classList.add('active');
+        } else {
+          comboPill.classList.remove('active');
+        }
+      }
+
+      function resetGame() {
+        score = 0;
+        timeLeft = 60;
+        lives = 3;
+        pickedCount = 0;
+        combo = 0;
+        maxCombo = 1;
+        comboTimer = 0;
+        spawnTimer = 0.25;
+        shakeTimer = 0;
+        fruits = [];
+        particles = [];
+        popups = [];
+        updateHUD();
+      }
+
+      function startGame() {
+        resetGame();
+        state = 'playing';
+        startScreen.classList.add('hidden');
+        pauseScreen.classList.add('hidden');
+        gameoverScreen.classList.add('hidden');
+        playStartSound();
+        // Spawn a welcoming batch of fruits right away
+        for (let i = 0; i < 5; i++) spawnFruit();
+      }
+
+      function togglePause() {
+        if (state === 'playing') {
+          state = 'paused';
+          pauseScreen.classList.remove('hidden');
+        } else if (state === 'paused') {
+          state = 'playing';
+          pauseScreen.classList.add('hidden');
+          lastTime = performance.now();
+        }
+      }
+
+      function endGame(reason = 'time') {
+        state = 'gameover';
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem(STORAGE_KEY, String(bestScore));
+        }
+        updateHUD();
+
+        document.getElementById('end-title').textContent =
+          reason === 'lives' ? '💔 Canların Bitti!' : '🧺 Hasat Tamamlandı!';
+        document.getElementById('end-subtitle').textContent =
+          score >= 300
+            ? 'Muhteşem bir bahçıvansın! Rekorluk hasat!'
+            : score >= 120
+              ? 'Çok güzel topladın, biraz daha hızlanabilirsin!'
+              : 'İyi başlangıç! Kombo yaparak daha yüksek skor alabilirsin.';
+
+        document.getElementById('final-score').textContent = score;
+        document.getElementById('final-best').textContent = bestScore;
+        document.getElementById('final-picked').textContent = pickedCount;
+        document.getElementById('final-combo').textContent = `x${maxCombo}`;
+        gameoverScreen.classList.remove('hidden');
+      }
+
+      function spawnFruit() {
+        const type = pickFruitType();
+        const canopy = canopies[Math.floor(Math.random() * canopies.length)];
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.sqrt(Math.random()) * canopy.r * 0.78;
+        const x = Math.max(44, Math.min(W - 44, canopy.x + Math.cos(angle) * dist));
+        const y = Math.max(92, Math.min(H * 0.68, canopy.y + Math.sin(angle) * dist * 0.85));
+
+        const lifeBase = type.kind === 'golden' ? 2.8 : type.kind === 'bad' ? 3.8 : 4.6;
+        const difficulty = Math.min(score / 700, 1);
+
+        fruits.push({
+          x,
+          y,
+          baseX: x,
+          baseY: y,
+          radius: type.size,
+          type,
+          age: 0,
+          maxAge: Math.max(2.0, lifeBase - difficulty * 1.1),
+          scale: 0.1,
+          swayOffset: Math.random() * Math.PI * 2,
+          swayAmp: type.emoji === '🐝' ? 28 : 4,
+          swaySpeed: type.emoji === '🐝' ? 3.8 : 1.7,
+          picked: false,
+        });
+      }
+
+      function burstParticles(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 70 + Math.random() * 170;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 60,
+            color,
+            size: 4 + Math.random() * 5,
+            age: 0,
+            maxAge: 0.45 + Math.random() * 0.3,
+          });
+        }
+      }
+
+      function addPopup(x, y, text, color) {
+        popups.push({
+          x,
+          y,
+          text,
+          color,
+          age: 0,
+          maxAge: 0.85,
+        });
+      }
+
+      function tryPickAt(px, py) {
+        if (state !== 'playing') return;
+
+        // Iterate backwards so top-most fruit is picked first
+        for (let i = fruits.length - 1; i >= 0; i--) {
+          const f = fruits[i];
+          if (f.picked) continue;
+          const dx = px - f.x;
+          const dy = py - f.y;
+          const hitR = f.radius * 1.25;
+          if (dx * dx + dy * dy <= hitR * hitR) {
+            f.picked = true;
+            hand.grabbing = true;
+            hand.grabTimer = 0.16;
+
+            if (f.type.kind === 'bad') {
+              lives -= 1;
+              combo = 0;
+              comboTimer = 0;
+              shakeTimer = 0.25;
+              score = Math.max(0, score + f.type.points);
+              burstParticles(f.x, f.y, '#c62828', 14);
+              addPopup(f.x, f.y - 10, `${f.type.points} / -1 ❤️`, '#c62828');
+              playBadSound();
+              updateHUD();
+              if (lives <= 0) {
+                endGame('lives');
+              }
+            } else {
+              combo = comboTimer > 0 ? combo + 1 : 1;
+              comboTimer = 1.65;
+              if (combo > maxCombo) maxCombo = combo;
+              const mult = combo >= 8 ? 3 : combo >= 4 ? 2 : 1;
+              const gained = f.type.points * mult;
+              score += gained;
+              pickedCount += 1;
+
+              let label = `+${gained}`;
+              if (f.type.kind === 'golden') {
+                timeLeft = Math.min(99, timeLeft + f.type.bonusTime);
+                label = `+${gained}  +${f.type.bonusTime}sn`;
+              } else if (mult > 1) {
+                label = `+${gained} (x${mult})`;
+              }
+
+              burstParticles(f.x, f.y, f.type.color, f.type.kind === 'golden' ? 20 : 12);
+              addPopup(f.x, f.y - 10, label, f.type.kind === 'golden' ? '#e65100' : '#2e7d32');
+              playPickSound(combo, f.type.kind === 'golden');
+              updateHUD();
+            }
+
+            fruits.splice(i, 1);
+            return;
+          }
+        }
+      }
+
+      // Pointer Events (Mouse + Touch)
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        };
+      }
+
+      canvas.addEventListener('pointermove', (e) => {
+        const p = getPointerPos(e);
+        hand.x = p.x;
+        hand.y = p.y;
+        hand.visible = true;
+        if (hand.down && state === 'playing') {
+          tryPickAt(p.x, p.y);
+        }
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const p = getPointerPos(e);
+        hand.x = p.x;
+        hand.y = p.y;
+        hand.down = true;
+        hand.visible = true;
+        hand.grabbing = true;
+        hand.grabTimer = 0.14;
+        ensureAudio();
+        if (state === 'playing') {
+          tryPickAt(p.x, p.y);
+        }
+      });
+
+      window.addEventListener('pointerup', () => {
+        hand.down = false;
+      });
+
+      canvas.addEventListener('pointerleave', () => {
+        hand.visible = false;
+      });
+
+      // Buttons & Keyboard
+      startBtn.addEventListener('click', startGame);
+      restartBtn.addEventListener('click', startGame);
+      resumeBtn.addEventListener('click', togglePause);
+      pauseBtn.addEventListener('click', togglePause);
+      soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? '🔊' : '🔇';
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+          if (state === 'playing' || state === 'paused') togglePause();
+        }
+        if (e.key === ' ' && state === 'start') {
+          e.preventDefault();
+          startGame();
+        }
+      });
+
+      // Drawing Helpers
+      function drawCloud(x, y, s) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(s, s);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.arc(28, -8, 30, 0, Math.PI * 2);
+        ctx.arc(58, 0, 24, 0, Math.PI * 2);
+        ctx.arc(28, 10, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBackground() {
+        // Sky
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#6dc5e8');
+        sky.addColorStop(0.62, '#c8eeff');
+        sky.addColorStop(1, '#eaf7e4');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Sun
+        const sunX = W * 0.86;
+        const sunY = H * 0.14;
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 90);
+        sunGlow.addColorStop(0, 'rgba(255, 245, 157, 0.95)');
+        sunGlow.addColorStop(0.45, 'rgba(255, 238, 88, 0.35)');
+        sunGlow.addColorStop(1, 'rgba(255, 238, 88, 0)');
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 90, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff176';
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Clouds
+        for (const c of clouds) {
+          drawCloud(c.x, c.y, c.s);
+        }
+
+        // Far hill
+        ctx.fillStyle = '#8bc34a';
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        ctx.quadraticCurveTo(W * 0.25, H * 0.64, W * 0.55, H * 0.74);
+        ctx.quadraticCurveTo(W * 0.82, H * 0.82, W, H * 0.67);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Trees (trunks + leafy crowns)
+        const groundY = H * 0.82;
+        for (let i = 0; i < canopies.length; i++) {
+          const c = canopies[i];
+          const trunkW = c.r * 0.26;
+          // Trunk
+          ctx.fillStyle = '#6d4c41';
+          ctx.beginPath();
+          ctx.roundRect(c.x - trunkW / 2, c.y + c.r * 0.35, trunkW, groundY - c.y + 40, 10);
+          ctx.fill();
+
+          // Bark highlight
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(c.x - trunkW * 0.2, c.y + c.r * 0.4, trunkW * 0.22, groundY - c.y + 30);
+
+          // Crown shadow layer
+          ctx.fillStyle = '#2e7d32';
+          ctx.beginPath();
+          ctx.arc(c.x, c.y + 8, c.r * 0.98, 0, Math.PI * 2);
+          ctx.arc(c.x - c.r * 0.55, c.y + c.r * 0.22, c.r * 0.62, 0, Math.PI * 2);
+          ctx.arc(c.x + c.r * 0.55, c.y + c.r * 0.2, c.r * 0.64, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crown main layer
+          ctx.fillStyle = '#43a047';
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r * 0.92, 0, Math.PI * 2);
+          ctx.arc(c.x - c.r * 0.52, c.y + c.r * 0.14, c.r * 0.56, 0, Math.PI * 2);
+          ctx.arc(c.x + c.r * 0.52, c.y + c.r * 0.12, c.r * 0.58, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crown sunny highlight
+          ctx.fillStyle = 'rgba(139, 195, 74, 0.45)';
+          ctx.beginPath();
+          ctx.arc(c.x - c.r * 0.2, c.y - c.r * 0.3, c.r * 0.46, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Near grass
+        ctx.fillStyle = '#558b2f';
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        ctx.lineTo(0, groundY);
+        ctx.quadraticCurveTo(W * 0.5, groundY - 26, W, groundY + 12);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Wooden basket in bottom center
+        const bx = W / 2;
+        const by = H - 36;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.fillStyle = '#8d6e63';
+        ctx.beginPath();
+        ctx.moveTo(-64, -22);
+        ctx.lineTo(64, -22);
+        ctx.lineTo(50, 26);
+        ctx.lineTo(-50, 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#5d4037';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Basket rim
+        ctx.fillStyle = '#a1887f';
+        ctx.beginPath();
+        ctx.roundRect(-70, -28, 140, 12, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#5d4037';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+
+        // Falling decorative leaves
+        ctx.fillStyle = 'rgba(139, 195, 74, 0.65)';
+        for (const l of leaves) {
+          ctx.save();
+          ctx.translate(l.x, l.y);
+          ctx.rotate(l.rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, l.size, l.size * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawFruits() {
+        for (const f of fruits) {
+          const remaining = f.maxAge - f.age;
+          const fadeOut = remaining < 0.5 ? remaining / 0.5 : 1;
+
+          ctx.save();
+          ctx.translate(f.x, f.y);
+          ctx.scale(f.scale, f.scale);
+          ctx.globalAlpha = Math.max(0, fadeOut);
+
+          // Soft glow ring for golden apple
+          if (f.type.kind === 'golden') {
+            ctx.beginPath();
+            ctx.arc(0, 0, f.radius * 1.15, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 235, 59, 0.38)';
+            ctx.fill();
+          }
+
+          // Subtle warning ring for bad items
+          if (f.type.kind === 'bad') {
+            ctx.beginPath();
+            ctx.arc(0, 0, f.radius * 1.05, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(198, 40, 40, 0.35)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+
+          ctx.font = `${Math.round(f.radius * 1.85)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(0,0,0,0.22)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 4;
+          ctx.fillText(f.type.emoji, 0, 2);
+
+          ctx.restore();
+        }
+      }
+
+      function drawParticles() {
+        for (const p of particles) {
+          const alpha = 1 - p.age / p.maxAge;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawPopups() {
+        for (const pop of popups) {
+          const alpha = 1 - pop.age / pop.maxAge;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.font = '800 20px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        }
+      }
+
+      function drawHand() {
+        if (!hand.visible || state !== 'playing') return;
+        ctx.save();
+        ctx.translate(hand.x, hand.y);
+        const s = hand.grabbing ? 0.88 : 1.05;
+        ctx.scale(s, s);
+        ctx.font = '44px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 5;
+        ctx.fillText(hand.grabbing ? '✊' : '✋', 0, 2);
+        ctx.restore();
+      }
+
+      function update(dt) {
+        // Scenery always animates gently
+        for (const c of clouds) {
+          c.x += c.speed * dt;
+          if (c.x - 100 > W) c.x = -120;
+        }
+        for (const l of leaves) {
+          l.x += l.vx * dt + Math.sin(l.rot) * 10 * dt;
+          l.y += l.vy * dt;
+          l.rot += l.vr * dt;
+          if (l.y > H + 20 || l.x > W + 20) {
+            l.x = Math.random() * W * 0.9;
+            l.y = -20;
+          }
+        }
+
+        if (state !== 'playing') return;
+
+        // Timers
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          endGame('time');
+          return;
+        }
+
+        if (comboTimer > 0) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) {
+            combo = 0;
+            comboTimer = 0;
+          }
+        }
+
+        if (hand.grabTimer > 0) {
+          hand.grabTimer -= dt;
+          if (hand.grabTimer <= 0) hand.grabbing = false;
+        }
+
+        if (shakeTimer > 0) {
+          shakeTimer = Math.max(0, shakeTimer - dt);
+        }
+
+        // Spawn logic
+        const difficulty = Math.min(score / 600, 1);
+        const spawnInterval = Math.max(0.42, 1.05 - difficulty * 0.55);
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnFruit();
+          spawnTimer = spawnInterval;
+        }
+
+        // Fruits update
+        for (let i = fruits.length - 1; i >= 0; i--) {
+          const f = fruits[i];
+          f.age += dt;
+          // Pop-in animation
+          if (f.age < 0.25) {
+            f.scale = Math.min(1, f.age / 0.25 * 1.12);
+          } else {
+            f.scale += (1 - f.scale) * Math.min(1, dt * 10);
+          }
+          // Gentle sway (bees buzz around more)
+          f.x = f.baseX + Math.sin(f.age * f.swaySpeed + f.swayOffset) * f.swayAmp;
+          f.y = f.baseY + Math.cos(f.age * (f.swaySpeed * 0.8) + f.swayOffset) * (f.swayAmp * 0.45);
+
+          if (f.age >= f.maxAge) {
+            fruits.splice(i, 1);
+          }
+        }
+
+        // Particles update
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.age += dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 380 * dt;
+          if (p.age >= p.maxAge) particles.splice(i, 1);
+        }
+
+        // Popups update
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.age += dt;
+          pop.y -= 55 * dt;
+          if (pop.age >= pop.maxAge) popups.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      function render() {
+        ctx.save();
+        if (shakeTimer > 0) {
+          const mag = 7 * (shakeTimer / 0.25);
+          ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+        }
+        drawBackground();
+        drawFruits();
+        drawParticles();
+        drawPopups();
+        drawHand();
+        ctx.restore();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Init
+      window.addEventListener('resize', resize);
+      resize();
+      initScenery();
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
