@@ -239,7 +239,7 @@ export function buildFirstPersonHand() {
   const handGroup = new THREE.Group();
   const cuffMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
   const strapMat = new THREE.MeshLambertMaterial({ color: 0x523420 });
-  const nailMat = new THREE.MeshBasicMaterial({ color: 0xe8bc98 });
+  const nailMat = new THREE.MeshLambertMaterial({ color: 0xf0c9a8 });
 
   const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.34, 8, 14), plaidMat);
   forearm.rotation.x = Math.PI / 2;

@@ -970,6 +970,11 @@ export function buildWorld(scene, initialUnlocked) {
       const d = 20 + Math.sqrt(rand()) * (orchard.r - 30);
       const x = orchard.x + Math.cos(a) * d;
       const z = orchard.z + Math.sin(a) * d;
+      const onAvenue =
+        (orchard.id === 'apple' && Math.abs(z) < 9.5 && x > orchard.barnPos.x) ||
+        (orchard.id === 'orange' && Math.abs(z) < 9.5 && x < orchard.barnPos.x) ||
+        (orchard.id === 'pear' && Math.abs(x) < 9.5 && z > orchard.barnPos.z);
+      if (isOnPath(x, z) || onAvenue) continue;
       if (Math.hypot(x - orchard.gatePos.x, z - orchard.gatePos.z) < 18) continue;
       if (Math.hypot(x - orchard.barnPos.x, z - orchard.barnPos.z) < 22) continue;
       if (pts.some((p) => Math.hypot(p.x - x, p.z - z) < 16.5)) continue;

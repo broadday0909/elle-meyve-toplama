@@ -586,10 +586,17 @@ function renderWorkshop() {
 // ---------- Fast Travel ----------
 function teleportTo(ws) {
   if (ws.req && !save.unlocked[ws.req]) { sfx.playError(); showToast(`🔒 ${ws.name} henüz kilitli!`, 'bad'); return; }
-  const ty = getTerrainHeight(ws.x, ws.z);
-  player.pos.set(ws.x, ty, ws.z); player.vel.set(0, 0, 0);
-  player.yaw = ws.id === 'apple' ? Math.PI / 2 : ws.id === 'orange' ? -Math.PI / 2 : 0;
-  sfx.playTeleport(); spawnBurst(new THREE.Vector3(ws.x, ty + 1.5, ws.z), 0x38bdf8, 20);
+  const off =
+    ws.id === 'apple' ? { dx: -7, dz: 0, yaw: Math.PI / 2 } :
+    ws.id === 'orange' ? { dx: 7, dz: 0, yaw: -Math.PI / 2 } :
+    ws.id === 'pear' ? { dx: 0, dz: -7, yaw: 0 } :
+    ws.id === 'pond' ? { dx: 0, dz: 7, yaw: Math.PI } :
+    { dx: -9, dz: 0, yaw: 0 };
+  const tx = ws.x + off.dx; const tz = ws.z + off.dz;
+  const ty = getTerrainHeight(tx, tz);
+  player.pos.set(tx, ty, tz); player.vel.set(0, 0, 0);
+  player.yaw = off.yaw;
+  sfx.playTeleport(); spawnBurst(new THREE.Vector3(tx, ty + 1.5, tz), 0x38bdf8, 20);
   setModeUI('playing'); showToast(`🌀 ${ws.name} noktasına ışınlandın!`, 'teal');
 }
 
