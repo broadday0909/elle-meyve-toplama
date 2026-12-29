@@ -7,7 +7,7 @@ function makeCanvas(w, h) {
   return [c, c.getContext('2d')];
 }
 
-function finalizeTex(c, { repeatX = 1, repeatY = 1, srgb = true, clamp = false, aniso = 8 } = {}) {
+function finalizeTex(c, { repeatX = 1, repeatY = 1, srgb = true, clamp = false, aniso = 16 } = {}) {
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = aniso;
   if (clamp) {

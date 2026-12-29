@@ -343,7 +343,7 @@ vehicle.root.visible = save.ownedGear.includes('tasima_arabasi');
 scene.add(vehicle.root);
 
 let inVehicle = false;
-let thirdPerson = true; // Starts in smooth 3rd-person so realistic character & walking animation shine immediately!
+const thirdPerson = false; // First-person only!
 
 function updateVehicleCargoVisuals() {
   while (vehicle.cargoFruitGroup.children.length > 0) {
@@ -897,8 +897,6 @@ window.addEventListener('keydown', (e) => {
     triggerPrimaryAction();
   } else if (e.code === 'KeyQ') {
     triggerOneHitSkill();
-  } else if (e.code === 'KeyV') {
-    thirdPerson = !thirdPerson;
   } else if (e.code === 'KeyL') {
     applyMood(moodIdx + 1);
   } else if (e.code === 'KeyE') {
@@ -1072,15 +1070,14 @@ lookZone.addEventListener('touchend', (e) => {
 // Settings Modal Helpers
 let settingsReturnTo = 'start'; // 'start' | 'pause'
 function applyGraphicsQuality() {
-  renderer.setPixelRatio(settings.highGfx ? Math.min(window.devicePixelRatio || 1, 1.75) : 1.0);
+  renderer.setPixelRatio(settings.highGfx ? Math.min(window.devicePixelRatio || 1, 2.0) : 1.0);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  sunLight.shadow.mapSize.set(settings.highGfx ? 1024 : 512, settings.highGfx ? 1024 : 512);
+  sunLight.shadow.mapSize.set(settings.highGfx ? 1536 : 512, settings.highGfx ? 1536 : 512);
 }
 function syncSettingsUI() {
   setSound.textContent = sfx.enabled ? 'Açık' : 'Kapalı';
   setSound.classList.toggle('active', sfx.enabled);
   setMood.textContent = MOODS[moodIdx].name.replace('Keskin ', '');
-  setCam.textContent = thirdPerson ? '3. Şahıs' : '1. Şahıs';
   setGfx.textContent = settings.highGfx ? 'Yüksek' : 'Akıcı';
   setGfx.classList.toggle('active', settings.highGfx);
   setSens.value = String(settings.sensitivity);
@@ -1111,7 +1108,6 @@ btnVehicle.addEventListener('click', (e) => {
   if (inVehicle) exitVehicle();
   else enterVehicle();
 });
-btnCam.addEventListener('click', (e) => { e.stopPropagation(); thirdPerson = !thirdPerson; syncSettingsUI(); });
 btnMood.addEventListener('click', (e) => { e.stopPropagation(); applyMood(moodIdx + 1); syncSettingsUI(); });
 btnSound.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -1141,7 +1137,6 @@ setSound.addEventListener('click', () => {
   syncSettingsUI();
 });
 setMood.addEventListener('click', () => { applyMood(moodIdx + 1); syncSettingsUI(); });
-setCam.addEventListener('click', () => { thirdPerson = !thirdPerson; syncSettingsUI(); });
 setGfx.addEventListener('click', () => {
   settings.highGfx = !settings.highGfx;
   persistSettings();
@@ -1155,7 +1150,6 @@ setSens.addEventListener('input', () => {
 });
 
 wsClose.addEventListener('click', closeWorkshop);
-wsCam.addEventListener('click', () => { thirdPerson = !thirdPerson; syncSettingsUI(); });
 wsMood.addEventListener('click', () => { applyMood(moodIdx + 1); syncSettingsUI(); });
 wsSound.addEventListener('click', () => {
   settings.sound = !sfx.enabled;
