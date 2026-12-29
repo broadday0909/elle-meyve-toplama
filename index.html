@@ -3,67 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#3c7a2e" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8C%B3%3C/text%3E%3C/svg%3E" />
-  <title>Altın Bahçe 3D — Meyve Toplama Oyunu</title>
+  <meta name="theme-color" content="#2f6e28" />
+  <meta name="screen-orientation" content="landscape" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%8E%3C/text%3E%3C/svg%3E" />
+  <title>Altın Bahçe 3D — Meyve Hasadı</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="app">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Nişangah (FPS / Toplama hedefi) -->
+    <!-- Nişangah -->
     <div id="crosshair" class="hidden">
       <div class="ring"></div>
       <div class="dot"></div>
     </div>
 
-    <!-- Hedef meyve etiketi -->
     <div id="target-hint" class="hidden"></div>
-
-    <!-- Etkileşim uyarısı (Pazar standı yakını) -->
     <div id="interact-prompt" class="hidden"></div>
-
-    <!-- Arı sokma / hasar ekran efekti -->
     <div id="hurt-flash"></div>
 
     <!-- Üst HUD -->
     <div id="hud" class="hidden">
       <div class="hud-left">
         <div class="hud-row">
-          <div class="chip gold" title="Altın">
-            <span class="ico">🪙</span>
-            <span id="hud-gold">0</span>
+          <div class="chip gold" title="Altın"><span>🪙</span><span id="hud-gold">0</span></div>
+          <div class="chip load" id="load-chip" title="Taşıma Kapasitesi">
+            <span id="hud-gear-ico">👐</span>
+            <span id="hud-load">0/8</span>
           </div>
-          <div class="chip basket" title="Sepet Kapasitesi">
-            <span class="ico">🧺</span>
-            <span id="hud-basket">0/15</span>
-          </div>
-          <div class="chip level" title="Seviye">
-            <span class="ico">⭐</span>
-            <span>Sv.<b id="hud-level">1</b></span>
-          </div>
+          <div class="chip zone" id="zone-badge">🏡 Köy Meydanı</div>
         </div>
 
-        <div id="quest-box">
-          <div class="quest-title">🎯 <span id="quest-text">10 Meyve Topla</span></div>
-          <div class="quest-bar"><div id="quest-fill"></div></div>
-          <div class="quest-sub">
-            <span id="quest-progress">0 / 10</span>
-            <span id="quest-reward">+60 🪙</span>
+        <div id="stage-box">
+          <div class="stage-top">
+            <span id="stage-title">🍎 Aşama 1: Elma Topla</span>
+            <span id="stage-count">0 / 12</span>
           </div>
+          <div class="stage-bar"><div id="stage-fill"></div></div>
+          <div class="stage-sub" id="stage-sub">Sonraki: 🍐 Armut Bahçesi kilidi açılır</div>
         </div>
-
-        <div id="zone-badge">🏡 Köy Meydanı</div>
       </div>
 
       <div class="hud-right">
         <div class="minimap-wrap">
-          <canvas id="minimap" width="136" height="136"></canvas>
+          <canvas id="minimap" width="128" height="128"></canvas>
           <div class="minimap-compass">K</div>
         </div>
         <div class="mini-actions">
-          <button id="btn-shop" class="mini-btn" title="Pazar & Geliştirmeler (M)">🏪</button>
+          <button id="btn-market" class="mini-btn amber" title="Köy Pazarı — Sat (M)">🏪</button>
+          <button id="btn-workshop" class="mini-btn teal" title="Geliştirme Kulübesi (U)">🔨</button>
           <button id="btn-cam" class="mini-btn" title="Kamera 1./3. Şahıs (V)">📷</button>
           <button id="btn-sound" class="mini-btn" title="Sesi Aç/Kapat">🔊</button>
           <button id="btn-menu" class="mini-btn" title="Duraklat (Esc)">⏸</button>
@@ -71,10 +60,19 @@
       </div>
     </div>
 
-    <!-- Toast bildirimleri -->
+    <!-- 4'lük Eşya Envanteri (Hotbar) -->
+    <div id="hotbar" class="hidden" aria-label="4'lük Envanter"></div>
+
+    <!-- Bildirimler -->
     <div id="toast-container"></div>
 
-    <!-- Mobil / Dokunmatik Kontroller -->
+    <!-- Dikey telefon için yatay çevirme önerisi -->
+    <div id="rotate-hint" class="hidden">
+      <span>📱↻ Daha geniş yatay görünüm için telefonu yan çevir</span>
+      <button id="rotate-dismiss" aria-label="Kapat">✕</button>
+    </div>
+
+    <!-- Mobil Dokunmatik Kontroller -->
     <div id="touch-controls" class="hidden">
       <div id="joystick-zone">
         <div id="joystick-base">
@@ -89,73 +87,86 @@
       </div>
     </div>
 
-    <!-- PC kontrol ipucu -->
+    <!-- PC İpucu -->
     <div id="pc-hint" class="hidden">
-      <b>WASD</b> Yürü • <b>Shift</b> Koş • <b>Boşluk</b> Zıpla • <b>Fare / Tık</b> Bak &amp; Topla • <b>E</b> Topla/Sat • <b>V</b> Kamera • <b>M</b> Pazar
+      <b>WASD</b> Yürü • <b>Shift</b> Koş • <b>Boşluk</b> Zıpla • <b>Tık / E</b> Topla • <b>1-4</b> Envanter • <b>M</b> Pazar • <b>U</b> Kulübe • <b>V</b> Kamera
     </div>
 
     <!-- Başlangıç Ekranı -->
     <div id="start-overlay" class="overlay">
       <div class="modal-card start-card">
-        <div class="badge-top">3D AÇIK DÜNYA HASAT</div>
+        <div class="badge-top">GENİŞ YATAY 3D DÜNYA • 520×520m</div>
         <h1>🌳 Altın Bahçe 3D</h1>
         <p class="subtitle">
-          Geniş vadiyi özgürce gez, ağaçlardan taze meyveleri elinle topla, arılardan kaçın ve köy pazarında satarak bahçenin ustası ol!
+          Üç ayrı meyve bahçesinde sırayla hasat yap: önce <b>Elma</b>, sonra <b>Armut</b>, en son <b>Portakal</b>! Kazandığın altınla Geliştirme Kulübesinden kademeli ekipman al.
         </p>
-        <div class="biome-pills">
-          <span>🍎 Elma Korusu</span>
-          <span>🍊 Narenciye Vadisi</span>
-          <span>🍑 Şeftali Tepesi</span>
-          <span>🌟 Altın Zirve</span>
+        <div class="flow-pills">
+          <span class="p-apple">1. 🍎 Elma Bahçesi</span>
+          <span class="arrow">→</span>
+          <span class="p-pear">2. 🍐 Armut Bahçesi</span>
+          <span class="arrow">→</span>
+          <span class="p-orange">3. 🍊 Portakal Bahçesi</span>
         </div>
-        <div class="start-actions">
-          <button id="btn-play" class="primary-btn">▶ Oyuna Başla</button>
-        </div>
+        <button id="btn-play" class="primary-btn">▶ Oyuna Başla</button>
         <div class="controls-summary">
-          <div><b>📱 Telefon:</b> Sol joystick ile yürü, sağ ekranla bak, <b>✋</b> veya meyveye dokunarak topla.</div>
-          <div><b>💻 Bilgisayar:</b> <b>WASD</b> yürü, <b>Fare</b> ile bak, <b>Sol Tık / E</b> ile topla.</div>
+          <div><b>📱 Telefon:</b> Yatay tut • Sol joystick yürü • Sağ ekran bak • <b>✋</b> veya meyveye dokun</div>
+          <div><b>💻 PC:</b> <b>WASD</b> yürü • <b>Fare</b> bak • <b>Sol Tık / E</b> topla • <b>1-4</b> envanter</div>
         </div>
       </div>
     </div>
 
-    <!-- Duraklatma Ekranı -->
+    <!-- Duraklatma -->
     <div id="pause-overlay" class="overlay hidden">
       <div class="modal-card small-card">
-        <h2>⏸ Oyun Duraklatıldı</h2>
+        <h2>⏸ Duraklatıldı</h2>
         <div class="stats-list">
-          <div><span>Toplam Toplanan</span><b id="stat-total-picked">0</b></div>
-          <div><span>Kazanılan Altın</span><b id="stat-total-earned">0</b></div>
-          <div><span>Altın Elma</span><b id="stat-golden-picked">0</b></div>
-          <div><span>Tamamlanan Görev</span><b id="stat-quests-done">0</b></div>
+          <div><span>🍎 Toplanan Elma</span><b id="stat-apple">0</b></div>
+          <div><span>🍐 Toplanan Armut</span><b id="stat-pear">0</b></div>
+          <div><span>🍊 Toplanan Portakal</span><b id="stat-orange">0</b></div>
+          <div><span>🪙 Toplam Kazanç</span><b id="stat-earned">0</b></div>
         </div>
         <div class="modal-btns">
           <button id="btn-resume" class="primary-btn">Devam Et</button>
-          <button id="btn-home" class="secondary-btn">Merkeze Işınlan</button>
-          <button id="btn-reset" class="danger-btn">Kaydı Sıfırla</button>
+          <button id="btn-home" class="secondary-btn">Köy Meydanına Dön</button>
+          <button id="btn-reset" class="danger-btn">Oyunu Sıfırla</button>
         </div>
       </div>
     </div>
 
-    <!-- Pazar / Geliştirme Modalı -->
-    <div id="shop-overlay" class="overlay hidden">
+    <!-- Pazar Standı Modalı (Meyve Satış) -->
+    <div id="market-overlay" class="overlay hidden">
       <div class="modal-card shop-card">
         <div class="shop-header">
           <div>
-            <h2>🏪 Köy Pazarı &amp; Geliştirmeler</h2>
-            <p class="shop-sub">Altınların: <b id="shop-gold">0</b> 🪙</p>
+            <h2>🏪 Köy Pazarı — Meyve Satışı</h2>
+            <p class="shop-sub">Altınların: <b id="market-gold">0</b> 🪙</p>
           </div>
-          <button id="btn-shop-close" class="close-x" aria-label="Kapat">✕</button>
+          <button id="btn-market-close" class="close-x" aria-label="Kapat">✕</button>
         </div>
+
+        <div class="sell-list" id="sell-list"></div>
 
         <div id="sell-panel">
-          <div class="sell-info">
-            <div class="sell-title">Sepetteki Meyveler (<span id="sell-count">0</span>)</div>
-            <div id="sell-breakdown" class="sell-breakdown">Sepetin boş. Ağaçlardan meyve topla!</div>
+          <div>
+            <div class="sell-title">Toplam Yük: <span id="sell-count">0</span> meyve</div>
+            <div class="sell-breakdown" id="sell-breakdown">Bahçelerden meyve toplayıp burada sat!</div>
           </div>
-          <button id="btn-sell-all" class="primary-btn sell-btn" disabled>Sat (+0 🪙)</button>
+          <button id="btn-sell-all" class="primary-btn sell-btn" disabled>Hepsini Sat (+0 🪙)</button>
         </div>
+      </div>
+    </div>
 
-        <div class="upgrades-grid" id="upgrades-list"></div>
+    <!-- Geliştirme Kulübesi Modalı (Kademeli 4 Eşya) -->
+    <div id="workshop-overlay" class="overlay hidden">
+      <div class="modal-card shop-card workshop-theme">
+        <div class="shop-header">
+          <div>
+            <h2>🔨 Geliştirme Kulübesi</h2>
+            <p class="shop-sub">Altınların: <b id="workshop-gold">0</b> 🪙 • Sıralı Ekipman Satın Al</p>
+          </div>
+          <button id="btn-workshop-close" class="close-x" aria-label="Kapat">✕</button>
+        </div>
+        <div class="gear-grid" id="gear-list"></div>
       </div>
     </div>
   </div>

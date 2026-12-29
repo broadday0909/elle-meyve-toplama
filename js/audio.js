@@ -3,6 +3,8 @@ export class SoundFX {
     this.ctx = null;
     this.enabled = true;
     this.noiseBuffer = null;
+    this.windGain = null;
+    this.windStarted = false;
     this.lastStep = 0;
   }
 
@@ -17,17 +19,57 @@ export class SoundFX {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.ctx && !this.windStarted && this.noiseBuffer) {
+      this._startAmbience();
+    }
+  }
+
+  setEnabled(on) {
+    this.enabled = on;
+    if (this.windGain && this.ctx) {
+      this.windGain.gain.setTargetAtTime(on ? 0.022 : 0.0, this.ctx.currentTime, 0.2);
+    }
   }
 
   _buildNoise() {
     if (!this.ctx) return;
-    const len = this.ctx.sampleRate * 0.3;
+    const len = this.ctx.sampleRate * 2.0;
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) {
       data[i] = Math.random() * 2 - 1;
     }
     this.noiseBuffer = buf;
+  }
+
+  _startAmbience() {
+    if (!this.ctx || !this.noiseBuffer) return;
+    this.windStarted = true;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 340;
+    filter.Q.value = 0.6;
+
+    // Gentle LFO swaying breeze pitch
+    const lfo = this.ctx.createOscillator();
+    const lfoGain = this.ctx.createGain();
+    lfo.frequency.value = 0.14;
+    lfoGain.gain.value = 135;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    lfo.start();
+
+    const g = this.ctx.createGain();
+    g.gain.value = this.enabled ? 0.022 : 0.0;
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(this.ctx.destination);
+    src.start();
+    this.windGain = g;
   }
 
   _tone(freq, dur, type = 'sine', vol = 0.12, slideTo = null, delay = 0) {
@@ -49,61 +91,60 @@ export class SoundFX {
     osc.stop(now + dur + 0.02);
   }
 
-  playPick(isGolden = false) {
+  playPick() {
     this.unlock();
-    if (isGolden) {
-      this._tone(587, 0.14, 'triangle', 0.14, 784, 0);
-      this._tone(784, 0.16, 'triangle', 0.14, 1046, 0.07);
-      this._tone(1174, 0.28, 'sine', 0.14, 1568, 0.15);
-      return;
-    }
-    const base = 360 + Math.random() * 110;
-    this._tone(base, 0.09, 'sine', 0.13, base * 1.65);
-    this._tone(base * 1.5, 0.06, 'triangle', 0.05, base * 2.1, 0.03);
+    const base = 360 + Math.random() * 120;
+    this._tone(base, 0.09, 'sine', 0.13, base * 1.62);
+    this._tone(base * 1.48, 0.06, 'triangle', 0.055, base * 2.05, 0.028);
   }
 
   playSell() {
     this.unlock();
     [523, 659, 784, 1046].forEach((f, i) => {
-      this._tone(f, 0.14, 'triangle', 0.11, f * 1.04, i * 0.055);
+      this._tone(f, 0.14, 'triangle', 0.12, f * 1.04, i * 0.055);
     });
   }
 
-  playUpgrade() {
+  playBuyGear() {
     this.unlock();
-    [440, 554, 659, 880].forEach((f, i) => {
-      this._tone(f, 0.18, 'sine', 0.12, null, i * 0.07);
+    [330, 440, 554, 659, 880].forEach((f, i) => {
+      this._tone(f, 0.18, 'triangle', 0.11, null, i * 0.06);
     });
   }
 
-  playQuest() {
+  playEquip() {
     this.unlock();
-    [523, 659, 784, 1046, 1318].forEach((f, i) => {
-      this._tone(f, 0.22, 'triangle', 0.11, null, i * 0.08);
+    this._tone(240, 0.08, 'triangle', 0.09, 360);
+  }
+
+  playUnlockGarden() {
+    this.unlock();
+    [392, 523, 659, 784, 1046, 1318].forEach((f, i) => {
+      this._tone(f, 0.32, 'triangle', 0.13, f * 1.02, i * 0.09);
     });
   }
 
   playJump() {
     this.unlock();
-    this._tone(180, 0.14, 'sine', 0.09, 340);
+    this._tone(180, 0.14, 'sine', 0.09, 330);
   }
 
   playSting() {
     this.unlock();
-    this._tone(160, 0.26, 'sawtooth', 0.11, 78);
-    this._tone(115, 0.2, 'square', 0.05, 65, 0.04);
+    this._tone(160, 0.25, 'sawtooth', 0.11, 75);
+    this._tone(112, 0.2, 'square', 0.05, 62, 0.04);
   }
 
-  playFull() {
+  playError() {
     this.unlock();
-    this._tone(300, 0.1, 'triangle', 0.1, 240);
-    this._tone(240, 0.14, 'triangle', 0.1, 190, 0.09);
+    this._tone(260, 0.1, 'triangle', 0.09, 190);
+    this._tone(190, 0.14, 'triangle', 0.09, 150, 0.09);
   }
 
   playStep(sprinting = false) {
     if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
     const now = performance.now();
-    const minGap = sprinting ? 290 : 440;
+    const minGap = sprinting ? 275 : 430;
     if (now - this.lastStep < minGap) return;
     this.lastStep = now;
 
@@ -111,12 +152,12 @@ export class SoundFX {
     src.buffer = this.noiseBuffer;
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 320 + Math.random() * 140;
+    filter.frequency.value = 300 + Math.random() * 140;
     const g = this.ctx.createGain();
     const t = this.ctx.currentTime;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(sprinting ? 0.055 : 0.036, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+    g.gain.linearRampToValueAtTime(sprinting ? 0.05 : 0.032, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
     src.connect(filter);
     filter.connect(g);
     g.connect(this.ctx.destination);
@@ -126,8 +167,8 @@ export class SoundFX {
 
   playBirdChirp() {
     if (!this.enabled || !this.ctx) return;
-    const f = 1900 + Math.random() * 900;
-    this._tone(f, 0.07, 'sine', 0.022, f * 1.25);
-    this._tone(f * 1.15, 0.08, 'sine', 0.018, f * 0.9, 0.11);
+    const f = 1850 + Math.random() * 950;
+    this._tone(f, 0.065, 'sine', 0.02, f * 1.25);
+    this._tone(f * 1.12, 0.08, 'sine', 0.016, f * 0.92, 0.11);
   }
 }
