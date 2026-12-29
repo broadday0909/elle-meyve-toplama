@@ -227,20 +227,37 @@ export function buildFirstPersonHand() {
   strap.position.set(0, -0.034, 0.03);
   handGroup.add(strap);
 
-  const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.014, 18), brassMat);
+  const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.014, 20), brassMat);
   dial.position.set(0, 0.038, 0.03);
   handGroup.add(dial);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.029, 16), new THREE.MeshStandardMaterial({ color: 0xeae5d9, roughness: 0.3 }));
+  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.004, 8, 20), brassMat);
+  bezel.rotation.x = Math.PI / 2;
+  bezel.position.set(0, 0.045, 0.03);
+  handGroup.add(bezel);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.012, 8), brassMat);
+  crown.rotation.z = Math.PI / 2;
+  crown.position.set(0.04, 0.038, 0.03);
+  handGroup.add(crown);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.029, 18), new THREE.MeshStandardMaterial({ color: 0xeee9dd, roughness: 0.25 }));
   face.rotation.x = -Math.PI / 2;
   face.position.set(0, 0.046, 0.03);
   handGroup.add(face);
+  const handMat = new THREE.MeshBasicMaterial({ color: 0x221f1c });
+  const hHand = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.002, 0.016), handMat);
+  hHand.position.set(-0.004, 0.0475, 0.026);
+  hHand.rotation.y = 0.55;
+  handGroup.add(hHand);
+  const mHand = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.002, 0.022), handMat);
+  mHand.position.set(0.006, 0.0478, 0.026);
+  mHand.rotation.y = -0.68;
+  handGroup.add(mHand);
 
-  const wrist = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.08, 8, 14), skinMat);
+  const wrist = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.08, 10, 16), skinMat);
   wrist.rotation.x = Math.PI / 2;
   wrist.position.set(0, -0.03, 0.01);
   handGroup.add(wrist);
 
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 14), skinMat);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.085, 18, 16), skinMat);
   palm.scale.set(1.16, 0.56, 1.32);
   palm.position.set(0, -0.022, -0.088);
   handGroup.add(palm);
@@ -252,7 +269,10 @@ export function buildFirstPersonHand() {
     [0.066, -0.185, 0.086, 0.14],
   ];
   for (const [fx, fz, len, ang] of fingerOffsets) {
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0185, len, 8, 12), skinMat);
+    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 8), skinMat);
+    knuckle.position.set(fx * 0.9, -0.006, fz + len * 0.52);
+    handGroup.add(knuckle);
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0185, len, 10, 14), skinMat);
     f.rotation.x = Math.PI / 2 + 0.24;
     f.rotation.z = ang;
     f.position.set(fx, -0.015, fz);
@@ -262,7 +282,7 @@ export function buildFirstPersonHand() {
     nail.position.set(fx * 1.03, 0.002, fz - len * 0.45);
     handGroup.add(nail);
   }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.078, 8, 12), skinMat);
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.078, 10, 14), skinMat);
   thumb.rotation.set(Math.PI / 2 + 0.15, 0.15, -0.78);
   thumb.position.set(-0.102, -0.024, -0.102);
   handGroup.add(thumb);

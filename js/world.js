@@ -172,45 +172,51 @@ export function getZoneName(x, z) {
   return 'Vadi Yolu';
 }
 
-// Sculpted photorealistic fruit geometries (lightweight so 100/500 fruits per tree render effortlessly!)
+// Sculpted photorealistic fruit geometries (smoother curves while staying lightweight!)
 function createAppleGeo() {
   const pts = [
     new THREE.Vector2(0.0, -0.22),
-    new THREE.Vector2(0.14, -0.2),
-    new THREE.Vector2(0.24, -0.05),
-    new THREE.Vector2(0.25, 0.1),
-    new THREE.Vector2(0.16, 0.22),
-    new THREE.Vector2(0.0, 0.18),
+    new THREE.Vector2(0.11, -0.215),
+    new THREE.Vector2(0.21, -0.14),
+    new THREE.Vector2(0.255, -0.02),
+    new THREE.Vector2(0.25, 0.11),
+    new THREE.Vector2(0.17, 0.22),
+    new THREE.Vector2(0.07, 0.21),
+    new THREE.Vector2(0.0, 0.165),
   ];
-  return new THREE.LatheGeometry(pts, 8);
+  return new THREE.LatheGeometry(pts, 12);
 }
 
 function createPearGeo() {
   const pts = [
     new THREE.Vector2(0.0, -0.25),
-    new THREE.Vector2(0.15, -0.23),
-    new THREE.Vector2(0.24, -0.09),
+    new THREE.Vector2(0.12, -0.24),
+    new THREE.Vector2(0.225, -0.16),
+    new THREE.Vector2(0.24, -0.05),
     new THREE.Vector2(0.17, 0.08),
-    new THREE.Vector2(0.11, 0.21),
-    new THREE.Vector2(0.0, 0.26),
+    new THREE.Vector2(0.115, 0.19),
+    new THREE.Vector2(0.06, 0.255),
+    new THREE.Vector2(0.0, 0.265),
   ];
-  return new THREE.LatheGeometry(pts, 8);
+  return new THREE.LatheGeometry(pts, 12);
 }
 
 function createOrangeGeo() {
-  return new THREE.SphereGeometry(0.24, 8, 7);
+  return new THREE.SphereGeometry(0.24, 12, 9);
 }
 
-// Organic gnarled trunk LatheGeometry with flared buttress roots (non-blocky!)
+// Organic gnarled trunk LatheGeometry with flared buttress roots (smooth non-blocky silhouette!)
 function createGnarledTrunkGeo() {
   const pts = [
-    new THREE.Vector2(0.62, 0.0),
-    new THREE.Vector2(0.42, 0.55),
-    new THREE.Vector2(0.32, 1.55),
-    new THREE.Vector2(0.27, 2.85),
-    new THREE.Vector2(0.21, 3.7),
+    new THREE.Vector2(0.68, 0.0),
+    new THREE.Vector2(0.49, 0.38),
+    new THREE.Vector2(0.39, 0.85),
+    new THREE.Vector2(0.32, 1.65),
+    new THREE.Vector2(0.28, 2.55),
+    new THREE.Vector2(0.24, 3.25),
+    new THREE.Vector2(0.2, 3.75),
   ];
-  return new THREE.LatheGeometry(pts, 9);
+  return new THREE.LatheGeometry(pts, 12);
 }
 
 export function buildWorld(scene) {
