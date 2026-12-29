@@ -555,7 +555,7 @@ export function createOrangePeelTexture() {
   return finalizeTex(c, { clamp: true, aniso: 4 });
 }
 
-// ---------- Realistic Reflective Water & Waterfall ----------
+// ---------- Realistic Reflective Water with Multi-Octave Ripples & Shoreline Foam ----------
 export function createWaterMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -563,8 +563,9 @@ export function createWaterMaterial() {
       uTime: { value: 0 },
       uSunDir: { value: new THREE.Vector3(-0.78, 0.24, -0.58).normalize() },
       uSunColor: { value: new THREE.Color(0xffb468) },
-      uDeepColor: { value: new THREE.Color(0x16323e) },
-      uShallowColor: { value: new THREE.Color(0x2e5e68) },
+      uDeepColor: { value: new THREE.Color(0x132c38) },
+      uShallowColor: { value: new THREE.Color(0x31626c) },
+      uSkyTint: { value: new THREE.Color(0x6d7d96) },
     },
     vertexShader: `
       uniform float uTime;
@@ -573,7 +574,10 @@ export function createWaterMaterial() {
       void main() {
         vUv = uv;
         vec3 p = position;
-        float w = sin(p.x * 0.28 + uTime * 1.4) * 0.045 + cos(p.y * 0.32 - uTime * 1.1) * 0.04;
+        float w =
+          sin(p.x * 0.28 + uTime * 1.45) * 0.045 +
+          cos(p.y * 0.34 - uTime * 1.15) * 0.04 +
+          sin((p.x + p.y) * 0.55 + uTime * 1.9) * 0.022;
         p.z += w;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorldPos = wp.xyz;
@@ -586,23 +590,42 @@ export function createWaterMaterial() {
       uniform vec3 uSunColor;
       uniform vec3 uDeepColor;
       uniform vec3 uShallowColor;
+      uniform vec3 uSkyTint;
       varying vec3 vWorldPos;
       varying vec2 vUv;
       void main() {
         vec2 p = vWorldPos.xz;
-        float nx = cos(p.x * 0.85 + uTime * 1.8) * 0.08 + sin(p.y * 1.3 - uTime * 1.3) * 0.06;
-        float nz = sin(p.y * 0.92 + uTime * 1.5) * 0.08 + cos(p.x * 1.1 + uTime * 1.1) * 0.06;
+        // Multi-octave rotated wave normals for crisp sunset specular shimmer
+        float nx =
+          cos(p.x * 0.85 + uTime * 1.8) * 0.075 +
+          sin(p.y * 1.45 - uTime * 1.35) * 0.055 +
+          cos((p.x * 0.7 - p.y * 0.7) * 2.8 + uTime * 2.3) * 0.032;
+        float nz =
+          sin(p.y * 0.92 + uTime * 1.55) * 0.075 +
+          cos(p.x * 1.25 + uTime * 1.15) * 0.055 +
+          sin((p.x * 0.7 + p.y * 0.7) * 2.6 - uTime * 2.1) * 0.032;
         vec3 N = normalize(vec3(nx, 1.0, nz));
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 96.0) * 1.45;
+        float specSharp = pow(max(dot(N, H), 0.0), 160.0) * 1.85;
+        float specSoft = pow(max(dot(N, H), 0.0), 28.0) * 0.35;
+
         float distEdge = length(vUv - 0.5) * 2.0;
-        vec3 base = mix(uDeepColor, uShallowColor, smoothstep(0.35, 0.95, distEdge));
-        vec3 skyRefl = mix(vec3(0.35, 0.42, 0.56), uSunColor * 0.95, 0.55);
-        vec3 col = mix(base, skyRefl, clamp(fresnel * 0.78 + 0.12, 0.0, 0.88)) + uSunColor * spec;
-        float alpha = mix(0.86, 0.72, smoothstep(0.75, 1.0, distEdge));
-        gl_FragColor = vec4(col, alpha);
+        vec3 base = mix(uDeepColor, uShallowColor, smoothstep(0.3, 0.94, distEdge));
+        vec3 skyRefl = mix(uSkyTint, uSunColor * 1.05, 0.52);
+        vec3 col = mix(base, skyRefl, clamp(fresnel * 0.84 + 0.1, 0.0, 0.9)) + uSunColor * (specSharp + specSoft);
+
+        // Animated shoreline foam ring & gentle lap
+        float waveLap = sin(distEdge * 22.0 - uTime * 2.6 + p.x * 0.4) * 0.5 + 0.5;
+        float shoreBand = smoothstep(0.84, 0.985, distEdge) * (0.45 + 0.55 * waveLap);
+        // Extra foam where waterfall hits the far south edge (+Z)
+        float wfFoam = smoothstep(0.45, 0.95, vUv.y * 0.5 + 0.5) * smoothstep(0.26, 0.0, abs(vUv.x - 0.5)) * smoothstep(0.75, 0.96, distEdge);
+        float foam = clamp(shoreBand * 0.62 + wfFoam * 0.85, 0.0, 0.9);
+        col = mix(col, vec3(0.92, 0.93, 0.9) * mix(vec3(0.75), uSunColor * 1.05, 0.35), foam);
+
+        float alpha = mix(0.88, 0.72, smoothstep(0.82, 1.0, distEdge));
+        gl_FragColor = vec4(col, clamp(alpha + foam * 0.14, 0.0, 0.96));
       }
     `,
   });
@@ -611,16 +634,16 @@ export function createWaterMaterial() {
 export function createWaterfallTexture() {
   const [c, ctx] = makeCanvas(128, 256);
   const g = ctx.createLinearGradient(0, 0, 128, 0);
-  g.addColorStop(0, 'rgba(195,220,235,0.22)');
-  g.addColorStop(0.5, 'rgba(232,244,252,0.82)');
-  g.addColorStop(1, 'rgba(195,220,235,0.22)');
+  g.addColorStop(0, 'rgba(195,220,235,0.18)');
+  g.addColorStop(0.5, 'rgba(240,248,255,0.88)');
+  g.addColorStop(1, 'rgba(195,220,235,0.18)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 256);
-  for (let i = 0; i < 42; i++) {
-    ctx.fillStyle = 'rgba(255,255,255,0.52)';
-    ctx.fillRect(10 + Math.random() * 108, Math.random() * 256, 2 + Math.random() * 4, 28 + Math.random() * 74);
+  for (let i = 0; i < 48; i++) {
+    ctx.fillStyle = 'rgba(255,255,255,0.56)';
+    ctx.fillRect(10 + Math.random() * 108, Math.random() * 256, 2 + Math.random() * 4, 28 + Math.random() * 78);
   }
-  return finalizeTex(c, { repeatX: 1, repeatY: 2, aniso: 4 });
+  return finalizeTex(c, { repeatX: 1, repeatY: 2, aniso: 8 });
 }
 
 // ---------- Realistic Wispy Sunset Cloud Sprite ----------
@@ -652,6 +675,192 @@ export function createSoftParticleTexture() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   return finalizeTex(c, { clamp: true, aniso: 2 });
+}
+
+// ---------- PBR Normal & Roughness Map Generators (Sobel from Procedural Canvas) ----------
+export function createNormalFromTexture(srcTex, strength = 2.2) {
+  const srcCanvas = srcTex?.image;
+  if (!srcCanvas || !srcCanvas.width) return null;
+  const w = Math.min(256, srcCanvas.width);
+  const h = Math.min(256, srcCanvas.height);
+  const [tmp, tCtx] = makeCanvas(w, h);
+  tCtx.drawImage(srcCanvas, 0, 0, w, h);
+  const data = tCtx.getImageData(0, 0, w, h).data;
+
+  const [out, oCtx] = makeCanvas(w, h);
+  const img = oCtx.createImageData(w, h);
+  const dst = img.data;
+
+  const lum = (x, y) => {
+    const wx = ((x % w) + w) % w;
+    const wy = ((y % h) + h) % h;
+    const i = (wy * w + wx) * 4;
+    return (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (lum(x + 1, y) - lum(x - 1, y)) * strength;
+      const dy = (lum(x, y + 1) - lum(x, y - 1)) * strength;
+      const nx = -dx;
+      const ny = -dy;
+      const nz = 1.0;
+      const len = Math.hypot(nx, ny, nz);
+      const i = (y * w + x) * 4;
+      dst[i] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+      dst[i + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+      dst[i + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+      dst[i + 3] = 255;
+    }
+  }
+  oCtx.putImageData(img, 0, 0);
+  return finalizeTex(out, {
+    repeatX: srcTex.repeat?.x || 1,
+    repeatY: srcTex.repeat?.y || 1,
+    srgb: false,
+    clamp: srcTex.wrapS === THREE.ClampToEdgeWrapping,
+    aniso: 8,
+  });
+}
+
+export function createRoughnessFromTexture(srcTex, minR = 0.45, maxR = 0.96, invert = false) {
+  const srcCanvas = srcTex?.image;
+  if (!srcCanvas || !srcCanvas.width) return null;
+  const w = Math.min(256, srcCanvas.width);
+  const h = Math.min(256, srcCanvas.height);
+  const [tmp, tCtx] = makeCanvas(w, h);
+  tCtx.drawImage(srcCanvas, 0, 0, w, h);
+  const src = tCtx.getImageData(0, 0, w, h).data;
+  const [out, oCtx] = makeCanvas(w, h);
+  const img = oCtx.createImageData(w, h);
+  const dst = img.data;
+  for (let i = 0; i < src.length; i += 4) {
+    let l = (src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114) / 255;
+    if (invert) l = 1 - l;
+    const v = Math.round((minR + (maxR - minR) * l) * 255);
+    dst[i] = v; dst[i + 1] = v; dst[i + 2] = v; dst[i + 3] = 255;
+  }
+  oCtx.putImageData(img, 0, 0);
+  return finalizeTex(out, {
+    repeatX: srcTex.repeat?.x || 1,
+    repeatY: srcTex.repeat?.y || 1,
+    srgb: false,
+    clamp: srcTex.wrapS === THREE.ClampToEdgeWrapping,
+    aniso: 4,
+  });
+}
+
+// ---------- Soft Mist / Dirt Dust / Tire Track / Detail Textures ----------
+export function createMistTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+  g.addColorStop(0, 'rgba(225, 238, 248, 0.55)');
+  g.addColorStop(0.5, 'rgba(205, 224, 238, 0.24)');
+  g.addColorStop(1, 'rgba(195, 218, 232, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return finalizeTex(c, { clamp: true, aniso: 2 });
+}
+
+export function createDustTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  g.addColorStop(0, 'rgba(196, 166, 124, 0.52)');
+  g.addColorStop(0.55, 'rgba(162, 134, 96, 0.22)');
+  g.addColorStop(1, 'rgba(145, 118, 84, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return finalizeTex(c, { clamp: true, aniso: 2 });
+}
+
+export function createTireTrackTexture() {
+  const [c, ctx] = makeCanvas(64, 128);
+  ctx.clearRect(0, 0, 64, 128);
+  ctx.fillStyle = 'rgba(42, 30, 18, 0.55)';
+  for (let y = 6; y < 122; y += 16) {
+    ctx.fillRect(6, y, 22, 8);
+    ctx.fillRect(36, y + 5, 22, 8);
+  }
+  return finalizeTex(c, { clamp: true, srgb: false, aniso: 4 });
+}
+
+export function createLilyPadTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = '#36582a';
+  ctx.beginPath();
+  ctx.moveTo(64, 64);
+  ctx.arc(64, 64, 56, 0.24, Math.PI * 2 - 0.24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(116, 152, 84, 0.45)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i++) {
+    const a = 0.5 + (i / 8) * (Math.PI * 2 - 1.0);
+    ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); ctx.stroke();
+  }
+  return finalizeTex(c, { clamp: true, aniso: 4 });
+}
+
+export function createWindowGlassTexture() {
+  const [c, ctx] = makeCanvas(128, 128);
+  const g = ctx.createLinearGradient(0, 0, 128, 128);
+  g.addColorStop(0, '#ffdfa0');
+  g.addColorStop(0.45, '#e89d4e');
+  g.addColorStop(1, '#583824');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  // Subtle diagonal sky specular reflection streak
+  ctx.fillStyle = 'rgba(255, 248, 232, 0.28)';
+  ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(44, 0); ctx.lineTo(0, 68); ctx.lineTo(0, 26); ctx.closePath(); ctx.fill();
+  // Dark wooden cross mullions + outer frame
+  ctx.strokeStyle = '#2d1e13';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(0, 0, 128, 128);
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(64, 0); ctx.lineTo(64, 128); ctx.moveTo(0, 64); ctx.lineTo(128, 64); ctx.stroke();
+  return finalizeTex(c, { clamp: true, aniso: 8 });
+}
+
+export function createIvyTexture() {
+  const [c, ctx] = makeCanvas(128, 256);
+  ctx.clearRect(0, 0, 128, 256);
+  ctx.strokeStyle = '#2a3d1c';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(64, 0); ctx.bezierCurveTo(38, 70, 92, 160, 56, 250); ctx.stroke();
+  for (let i = 0; i < 42; i++) {
+    const t = i / 42;
+    const x = 64 + Math.sin(t * 7.5) * 26 + (Math.random() - 0.5) * 18;
+    const y = t * 246;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((Math.random() - 0.5) * 1.4);
+    ctx.fillStyle = Math.random() > 0.45 ? '#3e622a' : '#29441b';
+    ctx.beginPath(); ctx.ellipse(0, 0, 11 + Math.random() * 6, 7 + Math.random() * 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  return finalizeTex(c, { clamp: true, aniso: 4 });
+}
+
+// Inject subtle exponential height-based aerial perspective haze into a material
+export function applyHeightFog(mat, fogHex = 0xd99e74, strength = 0.0028) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHFogColor = { value: new THREE.Color(fogHex) };
+    shader.uniforms.uHFogStrength = { value: strength };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vHFogWorld;`)
+      .replace(
+        '#include <project_vertex>',
+        `vec4 hfMvPos = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n  hfMvPos = instanceMatrix * hfMvPos;\n#endif\nvHFogWorld = (modelMatrix * hfMvPos).xyz;\n#include <project_vertex>`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec3 uHFogColor;\nuniform float uHFogStrength;\nvarying vec3 vHFogWorld;`)
+      .replace(
+        '#include <fog_fragment>',
+        `#include <fog_fragment>\nfloat hfDist = length(cameraPosition - vHFogWorld);\nfloat hfHeight = exp(-max(vHFogWorld.y + 1.5, 0.0) * 0.055);\nfloat hfAmt = clamp((1.0 - exp(-hfDist * uHFogStrength)) * hfHeight * 0.52, 0.0, 0.5);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uHFogColor, hfAmt);`
+      );
+  };
+  return mat;
 }
 
 // ---------- Sharp Photorealistic Atmospheric Sunset Sky Dome ----------
@@ -703,3 +912,4 @@ export function createSkyDome() {
   });
   return new THREE.Mesh(geo, mat);
 }
+

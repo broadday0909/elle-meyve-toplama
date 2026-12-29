@@ -8,6 +8,8 @@ import {
   createDenimTexture,
   createTireTreadTexture,
   createContactShadowTexture,
+  createNormalFromTexture,
+  createRoughnessFromTexture,
 } from './textures.js';
 
 export const GEAR_TIERS = [
@@ -73,28 +75,36 @@ export function getGearById(id) {
   return GEAR_TIERS.find((g) => g.id === id) || null;
 }
 
-// Realistic PBR Materials
-const woodMat = new THREE.MeshStandardMaterial({ map: createWoodTexture('#6b4c30'), roughness: 0.82, metalness: 0.04 });
-const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b2819, roughness: 0.85, metalness: 0.05 });
-const burlapMat = new THREE.MeshStandardMaterial({ map: createBurlapTexture(), roughness: 0.92, metalness: 0.0 });
-const wickerMat = new THREE.MeshStandardMaterial({ map: createWickerTexture(), roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide });
-const metalMat = new THREE.MeshStandardMaterial({ map: createMetalBucketTexture(), roughness: 0.36, metalness: 0.72 });
-const ironMat = new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.48, metalness: 0.78 });
-const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd6dce2, roughness: 0.18, metalness: 0.92 });
-const brassMat = new THREE.MeshStandardMaterial({ color: 0xb88b3b, roughness: 0.32, metalness: 0.82 });
+// Realistic PBR Materials with Paired Normal & Roughness Maps (catch live IBL sky reflections!)
+const _woodTex = createWoodTexture('#6b4c30');
+const _burlapTex = createBurlapTexture();
+const _wickerTex = createWickerTexture();
+const _metalTex = createMetalBucketTexture();
+const _tireTex = createTireTreadTexture();
+
+const woodMat = new THREE.MeshStandardMaterial({ map: _woodTex, normalMap: createNormalFromTexture(_woodTex, 1.8), normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.82, metalness: 0.04, envMapIntensity: 0.7 });
+const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b2819, roughness: 0.85, metalness: 0.05, envMapIntensity: 0.6 });
+const burlapMat = new THREE.MeshStandardMaterial({ map: _burlapTex, normalMap: createNormalFromTexture(_burlapTex, 2.2), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.94, metalness: 0.0, envMapIntensity: 0.5 });
+const wickerMat = new THREE.MeshStandardMaterial({ map: _wickerTex, normalMap: createNormalFromTexture(_wickerTex, 2.5), normalScale: new THREE.Vector2(0.75, 0.75), roughness: 0.86, metalness: 0.02, side: THREE.DoubleSide, envMapIntensity: 0.6 });
+const metalMat = new THREE.MeshStandardMaterial({ map: _metalTex, normalMap: createNormalFromTexture(_metalTex, 1.2), roughnessMap: createRoughnessFromTexture(_metalTex, 0.24, 0.55), roughness: 0.36, metalness: 0.78, envMapIntensity: 1.2 });
+const ironMat = new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.44, metalness: 0.82, envMapIntensity: 1.0 });
+const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8ee, roughness: 0.14, metalness: 0.96, envMapIntensity: 1.55 });
+const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99a42, roughness: 0.26, metalness: 0.88, envMapIntensity: 1.4 });
 const ropeMat = new THREE.MeshStandardMaterial({ color: 0xa88f65, roughness: 0.94, metalness: 0.0 });
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xd8a684, roughness: 0.68, metalness: 0.02 });
-const shirtMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#525e49', '#3f4938'), roughness: 0.88, metalness: 0.0 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xd8a684, roughness: 0.64, metalness: 0.02, envMapIntensity: 0.55 });
+const shirtMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#525e49', '#3f4938'), roughness: 0.88, metalness: 0.0, envMapIntensity: 0.45 });
 const vestMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#4a3728', '#36261a'), roughness: 0.82, metalness: 0.04 });
 const denimMat = new THREE.MeshStandardMaterial({ map: createDenimTexture(), roughness: 0.86, metalness: 0.02 });
-const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3a2417, roughness: 0.56, metalness: 0.08 });
+const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3a2417, roughness: 0.52, metalness: 0.08, envMapIntensity: 0.8 });
 const hairMat = new THREE.MeshStandardMaterial({ color: 0x261c15, roughness: 0.78, metalness: 0.04 });
-const tireMat = new THREE.MeshStandardMaterial({ map: createTireTreadTexture(), roughness: 0.88, metalness: 0.04 });
-const carPaintMat = new THREE.MeshStandardMaterial({ color: 0x2d4a36, roughness: 0.34, metalness: 0.46 });
-const carTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e2421, roughness: 0.55, metalness: 0.55 });
-const seatLeatherMat = new THREE.MeshStandardMaterial({ color: 0x563520, roughness: 0.62, metalness: 0.06 });
-const glassMat = new THREE.MeshStandardMaterial({ color: 0xaec8d6, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.38 });
+const tireMat = new THREE.MeshStandardMaterial({ map: _tireTex, normalMap: createNormalFromTexture(_tireTex, 2.8), normalScale: new THREE.Vector2(0.85, 0.85), roughness: 0.88, metalness: 0.04 });
+const carPaintMat = new THREE.MeshPhysicalMaterial({ color: 0x294833, roughness: 0.28, metalness: 0.52, clearcoat: 0.82, clearcoatRoughness: 0.16, envMapIntensity: 1.35 });
+const carTrimMat = new THREE.MeshStandardMaterial({ color: 0x1c2220, roughness: 0.52, metalness: 0.58, envMapIntensity: 0.9 });
+const seatLeatherMat = new THREE.MeshStandardMaterial({ color: 0x563520, roughness: 0.58, metalness: 0.06, envMapIntensity: 0.75 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xc2dce8, roughness: 0.06, metalness: 0.12, transparent: true, opacity: 0.42, clearcoat: 1.0, reflectivity: 0.95, envMapIntensity: 1.6 });
 const aoMat = new THREE.MeshBasicMaterial({ map: createContactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.78 });
+
+export const fpShadeMaterials = [skinMat, shirtMat, wickerMat, metalMat, burlapMat, woodMat, darkWoodMat, leatherMat];
 
 function makeSpokedWheel(radius = 0.28, thickness = 0.055) {
   const w = new THREE.Group();

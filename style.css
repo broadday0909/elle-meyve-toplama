@@ -37,7 +37,7 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 2;
-  background: radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 64%, rgba(10, 8, 6, 0.34) 100%);
+  background: radial-gradient(ellipse at 50% 48%, rgba(0, 0, 0, 0) 70%, rgba(10, 8, 6, 0.16) 100%);
 }
 
 .hidden {

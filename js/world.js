@@ -22,6 +22,13 @@ import {
   createSoftCloudTexture,
   createSoftParticleTexture,
   createSkyDome,
+  createNormalFromTexture,
+  createRoughnessFromTexture,
+  createMistTexture,
+  createLilyPadTexture,
+  createWindowGlassTexture,
+  createIvyTexture,
+  applyHeightFog,
 } from './textures.js';
 
 export const WORLD_SIZE = 720;
@@ -122,6 +129,15 @@ export function isOnPath(x, z, pad = 0) {
     if (distToSegment(x, z, ax, az, bx, bz) < 4.6 + pad) return true;
   }
   return false;
+}
+
+function getPathBlend(x, z, noise = 0) {
+  let minD = Math.max(0, Math.hypot(x, z) - 22.5);
+  for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
+    const d = distToSegment(x, z, ax, az, bx, bz) - 4.0;
+    if (d < minD) minD = d;
+  }
+  return 1.0 - smoothstep(-0.6, 5.2, minD + noise * 2.4);
 }
 
 export function getTerrainHeight(x, z) {
@@ -242,12 +258,40 @@ export function buildWorld(scene) {
     sky: null,
   };
 
+  const windUniforms = { uTime: { value: 0 }, uStrength: { value: 1.0 } };
+  animated.windUniforms = windUniforms;
+  animated.mistPuffs = [];
+  animated.butterflies = [];
+
+  function applyWindSway(mat, amp = 0.14, freq = 1.65, heightGate = 0.0) {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = windUniforms.uTime;
+      shader.uniforms.uWindStr = windUniforms.uStrength;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nuniform float uWindStr;`)
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vec3 wOrigin = vec3(0.0);
+          #ifdef USE_INSTANCING
+            wOrigin = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+          #endif
+          float wFactor = max(0.0, position.y + ${heightGate.toFixed(2)});
+          float wWave = sin(uWindTime * ${freq.toFixed(2)} + wOrigin.x * 0.11 + wOrigin.z * 0.09)
+                      + 0.4 * cos(uWindTime * ${(freq * 1.7).toFixed(2)} + wOrigin.z * 0.19);
+          transformed.x += wWave * ${amp.toFixed(3)} * wFactor * uWindStr;
+          transformed.z += cos(uWindTime * ${(freq * 0.85).toFixed(2)} + wOrigin.x * 0.13) * ${(amp * 0.55).toFixed(3)} * wFactor * uWindStr;`
+        );
+    };
+    return mat;
+  }
+
   // 1. Sharp Atmospheric Sunset Sky Dome
   const sky = createSkyDome();
   scene.add(sky);
   animated.sky = sky;
 
-  // Shared Crisp Realistic Materials (fast Lambert/Phong for bulk world, PBR reserved for Hero Character & Car!)
+  // Shared PBR Realistic Materials with Paired Normal & Roughness Maps
   const grassTex = createGrassDetailTexture();
   const cobbleTex = createCobbleTexture();
   const stoneWallTex = createStoneWallTexture();
@@ -260,15 +304,56 @@ export function buildWorld(scene) {
   const wallAOTex = createWallAOTexture();
   const lanternGlowTex = createLanternGlowTexture();
   const smokeTex = createSmokeTexture();
+  const mistTex = createMistTexture();
+  const windowTex = createWindowGlassTexture();
+  const ivyTex = createIvyTexture();
 
-  const barkMat = new THREE.MeshLambertMaterial({ map: barkTex });
-  const woodMat = new THREE.MeshLambertMaterial({ map: woodTex });
-  const darkWoodMat = new THREE.MeshLambertMaterial({ map: darkWoodTex });
-  const stoneMat = new THREE.MeshLambertMaterial({ map: stoneWallTex });
-  const plasterMat = new THREE.MeshLambertMaterial({ color: 0xddd4c3 });
-  const roofMat = new THREE.MeshLambertMaterial({ map: roofTex });
-  const slateRoofMat = new THREE.MeshLambertMaterial({ map: slateRoofTex });
-  const ironMat = new THREE.MeshPhongMaterial({ color: 0x22272c, shininess: 65, specular: 0x9aa4b0 });
+  const barkMat = new THREE.MeshStandardMaterial({
+    map: barkTex,
+    normalMap: createNormalFromTexture(barkTex, 2.8),
+    normalScale: new THREE.Vector2(0.8, 0.8),
+    roughnessMap: createRoughnessFromTexture(barkTex, 0.78, 0.98),
+    roughness: 0.95,
+    metalness: 0.0,
+  });
+  const woodMat = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    normalMap: createNormalFromTexture(woodTex, 1.8),
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.84,
+    metalness: 0.04,
+  });
+  const darkWoodMat = new THREE.MeshStandardMaterial({
+    map: darkWoodTex,
+    normalMap: createNormalFromTexture(darkWoodTex, 1.8),
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.88,
+    metalness: 0.04,
+  });
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: stoneWallTex,
+    normalMap: createNormalFromTexture(stoneWallTex, 2.6),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: createRoughnessFromTexture(stoneWallTex, 0.65, 0.95),
+    roughness: 0.9,
+    metalness: 0.04,
+  });
+  const plasterMat = new THREE.MeshStandardMaterial({ color: 0xe0d5c2, roughness: 0.92, metalness: 0.0 });
+  const roofMat = new THREE.MeshStandardMaterial({
+    map: roofTex,
+    normalMap: createNormalFromTexture(roofTex, 2.4),
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.78,
+    metalness: 0.06,
+  });
+  const slateRoofMat = new THREE.MeshStandardMaterial({
+    map: slateRoofTex,
+    normalMap: createNormalFromTexture(slateRoofTex, 2.2),
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.68,
+    metalness: 0.1,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x22272c, roughness: 0.42, metalness: 0.84, envMapIntensity: 1.1 });
   const aoMat = new THREE.MeshBasicMaterial({ map: aoDiscTex, transparent: true, depthWrite: false, opacity: 0.72 });
   const wallAOMat = new THREE.MeshBasicMaterial({ map: wallAOTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.78 });
 
@@ -279,21 +364,21 @@ export function buildWorld(scene) {
   };
 
   const leafSprayMats = {
-    apple: new THREE.MeshLambertMaterial({
+    apple: applyWindSway(new THREE.MeshLambertMaterial({
       map: createLeafSprayTexture('#4f7434', '#86aa4f', '#2b421c'),
       alphaTest: 0.4,
       side: THREE.DoubleSide,
-    }),
-    pear: new THREE.MeshLambertMaterial({
+    }), 0.08, 1.5, 1.4),
+    pear: applyWindSway(new THREE.MeshLambertMaterial({
       map: createLeafSprayTexture('#5d7d37', '#95b257', '#334a1f'),
       alphaTest: 0.4,
       side: THREE.DoubleSide,
-    }),
-    orange: new THREE.MeshLambertMaterial({
+    }), 0.08, 1.45, 1.4),
+    orange: applyWindSway(new THREE.MeshLambertMaterial({
       map: createLeafSprayTexture('#3c6b34', '#6b9d4f', '#203f1d'),
       alphaTest: 0.4,
       side: THREE.DoubleSide,
-    }),
+    }), 0.075, 1.55, 1.4),
   };
 
   function addAOPlane(x, z, size, opacity = 0.7) {
@@ -331,12 +416,16 @@ export function buildWorld(scene) {
     animated.lanternHalos.push({ sprite: sp, baseScale: scale, phase: rand() * 6.28 });
   }
 
-  // 2. High-Detail Natural Terrain Mesh (natural non-cartoon earth/olive/meadow vertex blending!)
-  const terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 112, 112);
+  // 2. High-Detail Natural Terrain Mesh with Noise-Blended Splatting & Height Fog!
+  const terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 128, 128);
   terrainGeo.rotateX(-Math.PI / 2);
   const pos = terrainGeo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const col = new THREE.Color();
+  const cGrass = new THREE.Color();
+  const cDirt = new THREE.Color();
+  const cShore = new THREE.Color(0.45, 0.39, 0.28);
+  const cHill = new THREE.Color();
+  const cOut = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -346,37 +435,58 @@ export function buildWorld(scene) {
 
     const distPond = Math.hypot(x - POND_POS.x, z - POND_POS.z);
     const distC = Math.hypot(x, z);
-    const n = (Math.sin(x * 0.045) * Math.cos(z * 0.045) + Math.sin((x + z) * 0.02)) * 0.5;
+    const n1 = Math.sin(x * 0.045) * Math.cos(z * 0.045);
+    const n2 = Math.sin((x + z) * 0.022 + 0.7) * Math.cos((x - z) * 0.031);
+    const n = (n1 * 0.6 + n2 * 0.4);
 
-    if (distPond < POND_POS.r + 3.5) {
-      col.setRGB(0.46, 0.41, 0.31); // Wet shoreline gravel/earth
-    } else if (isOnPath(x, z, 0.4)) {
-      col.setRGB(0.54 + n * 0.04, 0.45 + n * 0.03, 0.33 + n * 0.02); // Compacted limestone dirt lane
-    } else if (distC > PLAY_RADIUS + 4) {
-      col.setRGB(0.32 + n * 0.04, 0.37 + n * 0.04, 0.25 + n * 0.03); // Distant wooded hills
-    } else {
-      // Natural realistic Anatolian olive-meadow grass (NOT cartoon bright neon green!)
-      col.setRGB(0.36 + n * 0.05, 0.44 + n * 0.05, 0.24 + n * 0.03);
-    }
-    colors[i * 3] = col.r;
-    colors[i * 3 + 1] = col.g;
-    colors[i * 3 + 2] = col.b;
+    // Base Anatolian olive meadow
+    cGrass.setRGB(0.37 + n * 0.055, 0.46 + n * 0.055, 0.24 + n * 0.035);
+    // Warm compacted limestone dirt road
+    cDirt.setRGB(0.56 + n * 0.045, 0.46 + n * 0.035, 0.33 + n * 0.025);
+
+    const pathW = getPathBlend(x, z, n);
+    cOut.copy(cGrass).lerp(cDirt, pathW);
+
+    // Wet shoreline gravel & mossy blend near pond
+    const shoreW = 1.0 - smoothstep(POND_POS.r - 1.5, POND_POS.r + 7.5, distPond + n * 2.0);
+    cOut.lerp(cShore, shoreW);
+
+    // Distant rocky wooded ridges
+    const hillW = smoothstep(PLAY_RADIUS - 12, PLAY_RADIUS + 42, distC);
+    const rockHint = smoothstep(14, 34, y);
+    cHill.setRGB(0.32 + n * 0.04 + rockHint * 0.14, 0.37 + n * 0.04 + rockHint * 0.09, 0.25 + n * 0.03 + rockHint * 0.11);
+    cOut.lerp(cHill, hillW);
+
+    colors[i * 3] = cOut.r;
+    colors[i * 3 + 1] = cOut.g;
+    colors[i * 3 + 2] = cOut.b;
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   terrainGeo.computeVertexNormals();
 
-  const terrainMat = new THREE.MeshLambertMaterial({
+  const terrainMat = applyHeightFog(new THREE.MeshStandardMaterial({
     map: grassTex,
+    normalMap: createNormalFromTexture(grassTex, 1.5),
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.94,
+    metalness: 0.0,
     vertexColors: true,
-  });
+  }), 0xcf936e, 0.0024);
   const terrain = new THREE.Mesh(terrainGeo, terrainMat);
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // 3. Courtyard Cobblestones + Dressed Stone Curb + Lantern Posts + Props
+  // 3. Courtyard Cobblestones (PBR Normal + Roughness!) + Dressed Stone Curb + Lantern Posts + Props
   const plaza = new THREE.Mesh(
-    new THREE.CircleGeometry(24, 42),
-    new THREE.MeshLambertMaterial({ map: cobbleTex })
+    new THREE.CircleGeometry(24, 48),
+    new THREE.MeshStandardMaterial({
+      map: cobbleTex,
+      normalMap: createNormalFromTexture(cobbleTex, 2.5),
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: createRoughnessFromTexture(cobbleTex, 0.55, 0.94),
+      roughness: 0.88,
+      metalness: 0.05,
+    })
   );
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.y = 0.045;
@@ -421,11 +531,11 @@ export function buildWorld(scene) {
     scene.add(c);
   });
 
-  // Natural Meadow Wildflowers (instanced subtle warm cream, buttercup & lavender dots)
+  // Natural Meadow Wildflowers (instanced swaying cream, buttercup & lavender blossoms)
   const flGeo = new THREE.SphereGeometry(0.16, 6, 5);
-  const flMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const flMat = applyWindSway(new THREE.MeshLambertMaterial({ color: 0xffffff }), 0.08, 1.9, 0.2);
   const flColors = [0xf4ecd0, 0xe8c45e, 0xc3b4dc, 0xe8a490];
-  const flCount = 320;
+  const flCount = 380;
   const flInst = new THREE.InstancedMesh(flGeo, flMat, flCount);
   const flDummy = new THREE.Object3D();
   const flCol = new THREE.Color();
@@ -449,17 +559,77 @@ export function buildWorld(scene) {
   if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
   scene.add(flInst);
 
-  // 4. Reflective Southern Pond, Rocky Waterfall Cliff, Timber Pier & Moored Boat
+  // 4. Reflective Southern Pond, Reeds, Lily Pads, Rocky Waterfall Cliff + Mist, Timber Pier & Boat
   const waterMat = createWaterMaterial();
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(POND_POS.r, 40), waterMat);
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(POND_POS.r, 48), waterMat);
   pond.rotation.x = -Math.PI / 2;
   pond.position.set(POND_POS.x, WATER_LEVEL, POND_POS.z);
   scene.add(pond);
   animated.waterMat = waterMat;
 
+  // Floating Lily Pads & Pale Lotus Blooms
+  const padTex = createLilyPadTexture();
+  const padMat = new THREE.MeshLambertMaterial({ map: padTex, alphaTest: 0.4, side: THREE.DoubleSide });
+  const lotusMat = new THREE.MeshStandardMaterial({ color: 0xf4d8d2, roughness: 0.5 });
+  for (let i = 0; i < 22; i++) {
+    const a = rand() * Math.PI * 2;
+    const rr = POND_POS.r * (0.42 + rand() * 0.46);
+    const lx = POND_POS.x + Math.cos(a) * rr;
+    const lz = POND_POS.z + Math.sin(a) * rr;
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(1.1 + rand() * 0.85, 1.1 + rand() * 0.85), padMat);
+    pad.rotation.x = -Math.PI / 2;
+    pad.rotation.z = rand() * Math.PI * 2;
+    pad.position.set(lx, WATER_LEVEL + 0.04, lz);
+    scene.add(pad);
+    if (i % 3 === 0) {
+      const lotus = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.24, 7), lotusMat);
+      lotus.rotation.x = Math.PI;
+      lotus.position.set(lx, WATER_LEVEL + 0.14, lz);
+      scene.add(lotus);
+    }
+  }
+
+  // Swaying Shoreline Reeds / Cattails (Sazlık)
+  const reedGeo = new THREE.CylinderGeometry(0.025, 0.045, 1.85, 5);
+  reedGeo.translate(0, 0.92, 0);
+  const reedMat = applyWindSway(new THREE.MeshLambertMaterial({ color: 0x4c6230 }), 0.12, 1.9, 0.0);
+  const reedCount = 120;
+  const reedInst = new THREE.InstancedMesh(reedGeo, reedMat, reedCount);
+  const catGeo = new THREE.CapsuleGeometry(0.055, 0.22, 4, 6);
+  const catMat = new THREE.MeshLambertMaterial({ color: 0x4a2f1d });
+  const catInst = new THREE.InstancedMesh(catGeo, catMat, Math.floor(reedCount / 2));
+  let ciReed = 0;
+  for (let i = 0; i < reedCount; i++) {
+    const a = rand() * Math.PI * 2;
+    if (Math.abs(a + Math.PI / 2) < 0.18) continue; // Keep pier entrance clear
+    const rr = POND_POS.r - 1.5 + rand() * 2.8;
+    const rx = POND_POS.x + Math.cos(a) * rr;
+    const rz = POND_POS.z + Math.sin(a) * rr;
+    const sc = 0.72 + rand() * 0.75;
+    flDummy.position.set(rx, WATER_LEVEL - 0.15, rz);
+    flDummy.rotation.set((rand() - 0.5) * 0.18, rand() * Math.PI * 2, (rand() - 0.5) * 0.18);
+    flDummy.scale.setScalar(sc);
+    flDummy.updateMatrix();
+    reedInst.setMatrixAt(i, flDummy.matrix);
+    if (i % 2 === 0 && ciReed < Math.floor(reedCount / 2)) {
+      flDummy.position.set(rx, WATER_LEVEL - 0.15 + 1.55 * sc, rz);
+      flDummy.scale.setScalar(sc);
+      flDummy.updateMatrix();
+      catInst.setMatrixAt(ciReed++, flDummy.matrix);
+    }
+  }
+  reedInst.instanceMatrix.needsUpdate = true;
+  catInst.instanceMatrix.needsUpdate = true;
+  scene.add(reedInst, catInst);
+
   // Natural mossy shoreline boulders
   const rockGeo = new THREE.DodecahedronGeometry(1.0, 1);
-  const rockMat = new THREE.MeshLambertMaterial({ color: 0x5c5952 });
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0x5c5952,
+    normalMap: createNormalFromTexture(stoneWallTex, 1.8),
+    roughness: 0.92,
+    metalness: 0.04,
+  });
   for (let i = 0; i < 36; i++) {
     const a = (i / 36) * Math.PI * 2 + rand() * 0.14;
     const rr = POND_POS.r - 1 + rand() * 5;
@@ -473,10 +643,10 @@ export function buildWorld(scene) {
     scene.add(rock);
   }
 
-  // Rocky Waterfall Cliff on far south side of pond
+  // Rocky Waterfall Cliff on far south side of pond + Drifting Mist Plumes
   const cliffGroup = new THREE.Group();
   cliffGroup.position.set(POND_POS.x, 0, POND_POS.z + POND_POS.r + 3.5);
-  const cliffMat = new THREE.MeshStandardMaterial({ color: 0x4b4741, roughness: 0.94 });
+  const cliffMat = new THREE.MeshStandardMaterial({ color: 0x4b4741, normalMap: createNormalFromTexture(stoneWallTex, 2.2), roughness: 0.94 });
   [[-6.5, 4.2, 1.2, 5.4], [0, 5.8, -0.5, 6.2], [6.8, 4.4, 1.0, 5.2], [-3.2, 7.6, -2.5, 4.5], [3.5, 7.3, -2.2, 4.6]].forEach(([cx, cy, cz, cr]) => {
     const b = new THREE.Mesh(new THREE.DodecahedronGeometry(cr, 2), cliffMat);
     b.scale.set(1.15, 0.85, 0.95); b.position.set(cx, cy, cz); b.castShadow = true; b.receiveShadow = true;
@@ -486,11 +656,25 @@ export function buildWorld(scene) {
   animated.waterfallTex = wfTex;
   const wfMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(5.6, 10.2),
-    new THREE.MeshBasicMaterial({ map: wfTex, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: wfTex, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
   );
   wfMesh.position.set(0, 4.8, -4.8);
   cliffGroup.add(wfMesh);
   scene.add(cliffGroup);
+
+  // Drifting Waterfall Base Mist Plumes
+  const mistOrigin = new THREE.Vector3(POND_POS.x, WATER_LEVEL + 0.6, POND_POS.z + POND_POS.r - 1.2);
+  for (let mIdx = 0; mIdx < 9; mIdx++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, transparent: true, opacity: 0.34, depthWrite: false }));
+    sp.position.copy(mistOrigin);
+    scene.add(sp);
+    animated.mistPuffs.push({
+      sprite: sp,
+      origin: mistOrigin.clone().add(new THREE.Vector3((rand() - 0.5) * 5.2, 0, (rand() - 0.5) * 1.8)),
+      age: mIdx / 9,
+      speed: 0.22 + rand() * 0.1,
+    });
+  }
 
   // Wooden lakeside pier + moored boat
   const pier = new THREE.Group();
@@ -623,7 +807,18 @@ export function buildWorld(scene) {
     colliders.push({ x: WORKSHOP_POS.x, z: WORKSHOP_POS.z, r: 3.4 });
   }
 
-  // 8. Realistic Stone Estate Cottages & Chimney Smoke + Windmill
+  // 8. Realistic Stone Estate Cottages (Timber-Framed, Reflective Mullion Windows, Steps & Ivy!) + Chimney Smoke
+  const winGlassMat = new THREE.MeshStandardMaterial({
+    map: windowTex,
+    emissive: 0xffaa4d,
+    emissiveMap: windowTex,
+    emissiveIntensity: 0.65,
+    roughness: 0.14,
+    metalness: 0.25,
+    envMapIntensity: 1.4,
+  });
+  const ivyMat = new THREE.MeshLambertMaterial({ map: ivyTex, alphaTest: 0.35, side: THREE.DoubleSide });
+
   function buildCottage(x, z, rotY) {
     const g = new THREE.Group();
     const y = getTerrainHeight(x, z);
@@ -636,21 +831,43 @@ export function buildWorld(scene) {
     walls.position.y = 2.75; walls.castShadow = true; walls.receiveShadow = true; g.add(walls);
     addWallAOSkirt(g, 8.2, 6.4, 0.05);
 
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(6.4, 2.7, 4), roofMat);
+    // Half-timber oak corner posts & horizontal fascia beams
+    [[-3.95, -3.05], [3.95, -3.05], [-3.95, 3.05], [3.95, 3.05]].forEach(([bx, bz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.3, 0.28), darkWoodMat);
+      post.position.set(bx, 2.78, bz); post.castShadow = true; g.add(post);
+    });
+    const beamF = new THREE.Mesh(new THREE.BoxGeometry(8.18, 0.24, 0.24), darkWoodMat);
+    beamF.position.set(0, 4.3, 3.06); g.add(beamF);
+    const beamB = beamF.clone(); beamB.position.z = -3.06; g.add(beamB);
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(6.55, 2.75, 4), roofMat);
     roof.rotation.y = Math.PI / 4; roof.position.y = 5.65; roof.castShadow = true; g.add(roof);
 
-    const chim = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.4, 0.95), stoneMat);
-    chim.position.set(2.2, 6.0, -1.2); chim.castShadow = true; g.add(chim);
+    const chim = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.5, 0.95), stoneMat);
+    chim.position.set(2.2, 6.05, -1.2); chim.castShadow = true; g.add(chim);
 
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xffcf78 });
+    // Reflective sunset windows with oak cross mullions & sills
     [-2.0, 2.0].forEach((wx) => {
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), winMat);
-      win.position.set(wx, 2.75, 3.08); g.add(win);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.18), winGlassMat);
+      win.position.set(wx, 2.78, 3.08); g.add(win);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.14, 0.24), stoneMat);
+      sill.position.set(wx, 2.15, 3.12); g.add(sill);
     });
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.35, 0.14), darkWoodMat);
-    door.position.set(0, 1.22, 3.08); g.add(door);
+    // Oak front door + stone steps
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.35, 0.16), darkWoodMat);
+    door.position.set(0, 1.32, 3.08); g.add(door);
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 0.85), stoneMat);
+    step1.position.set(0, 0.11, 3.45); step1.receiveShadow = true; g.add(step1);
+    const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 0.52), stoneMat);
+    step2.position.set(0, 0.3, 3.26); g.add(step2);
 
-    const chimWorld = new THREE.Vector3(2.2, 7.3, -1.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY).add(new THREE.Vector3(x, y, z));
+    // Climbing green ivy vines along cottage corners
+    [-3.15, 3.2].forEach((vx, idx) => {
+      const vine = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 3.2), ivyMat);
+      vine.position.set(vx, 2.5 + idx * 0.15, 3.11); g.add(vine);
+    });
+
+    const chimWorld = new THREE.Vector3(2.2, 7.35, -1.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY).add(new THREE.Vector3(x, y, z));
     for (let s = 0; s < 5; s++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0.3, depthWrite: false }));
       sp.position.copy(chimWorld);
@@ -1045,22 +1262,22 @@ export function buildWorld(scene) {
   pTrunk.instanceMatrix.needsUpdate = pC1.instanceMatrix.needsUpdate = pC2.instanceMatrix.needsUpdate = true;
   scene.add(pTrunk, pC1, pC2);
 
-  // 13. Wild Meadow Grass Tufts (realistic alpha blades scattered organically)
-  const grassCardMat = new THREE.MeshLambertMaterial({
+  // 13. Wild Meadow Grass Tufts (wind-swaying vertex-shader alpha blades!)
+  const grassCardMat = applyWindSway(new THREE.MeshLambertMaterial({
     map: createGrassCardTexture(),
     alphaTest: 0.35,
     side: THREE.DoubleSide,
-  });
+  }), 0.14, 1.85, 0.36);
   const grassGeo = new THREE.PlaneGeometry(1.15, 0.72);
   const grassTufts = [];
-  for (let i = 0; i < 560; i++) {
+  for (let i = 0; i < 640; i++) {
     const a = rand() * Math.PI * 2;
     const rad = 24 + rand() * (PLAY_RADIUS - 32);
     const gx = Math.cos(a) * rad;
     const gz = Math.sin(a) * rad;
     if (isOnPath(gx, gz, 0.6)) continue;
     if (Math.hypot(gx - POND_POS.x, gz - POND_POS.z) < POND_POS.r + 3) continue;
-    grassTufts.push({ x: gx, y: getTerrainHeight(gx, gz), z: gz, s: 0.75 + rand() * 0.7, r: rand() * Math.PI });
+    grassTufts.push({ x: gx, y: getTerrainHeight(gx, gz), z: gz, s: 0.75 + rand() * 0.72, r: rand() * Math.PI });
   }
   const grassInst = new THREE.InstancedMesh(grassGeo, grassCardMat, grassTufts.length * 2);
   grassTufts.forEach((g, idx) => {
@@ -1075,7 +1292,70 @@ export function buildWorld(scene) {
   grassInst.instanceMatrix.needsUpdate = true;
   scene.add(grassInst);
 
-  // 14. Realistic Grazing Sheep (non-blocky smooth capsules) & Chickens + Soaring Birds + Sunset Clouds + Dust Motes
+  // Under-Tree Orchard Details: Mossy Shrubs/Bushes, Ground Pebbles & Fallen Fruit Flecks!
+  const bushGeo = new THREE.SphereGeometry(0.82, 9, 7);
+  const bushMat = new THREE.MeshLambertMaterial({ color: 0x3b5927 });
+  const bushCount = 135;
+  const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
+  const pebbleGeo = new THREE.DodecahedronGeometry(0.28, 0);
+  const pebbleMat = new THREE.MeshLambertMaterial({ color: 0x6f6a60 });
+  const pebbleInst = new THREE.InstancedMesh(pebbleGeo, pebbleMat, 180);
+  const fallenGeo = new THREE.SphereGeometry(0.16, 6, 5);
+  const fallenMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const fallenInst = new THREE.InstancedMesh(fallenGeo, fallenMat, 220);
+  const fallenColors = { apple: 0x991c18, pear: 0x829132, orange: 0xcc5f14 };
+  const fColor = new THREE.Color();
+
+  for (let i = 0; i < bushCount; i++) {
+    const sp = allTreeSpecs[i % allTreeSpecs.length];
+    const ang = rand() * Math.PI * 2;
+    const rad = 2.6 + rand() * 3.8;
+    const bx = sp.x + Math.cos(ang) * rad;
+    const bz = sp.z + Math.sin(ang) * rad;
+    if (isOnPath(bx, bz, 1.4)) {
+      dummy.scale.setScalar(0);
+    } else {
+      const s = 0.65 + rand() * 0.65;
+      dummy.position.set(bx, getTerrainHeight(bx, bz) + 0.34 * s, bz);
+      dummy.rotation.set(0, rand() * 3, 0);
+      dummy.scale.set(s * 1.25, s * 0.72, s * 1.15);
+    }
+    dummy.updateMatrix();
+    bushInst.setMatrixAt(i, dummy.matrix);
+  }
+  for (let i = 0; i < 180; i++) {
+    const a = rand() * Math.PI * 2;
+    const rr = 22 + rand() * (PLAY_RADIUS - 30);
+    const px = Math.cos(a) * rr;
+    const pz = Math.sin(a) * rr;
+    const s = 0.55 + rand() * 1.2;
+    dummy.position.set(px, getTerrainHeight(px, pz) + 0.08 * s, pz);
+    dummy.rotation.set(rand(), rand() * 3, rand());
+    dummy.scale.set(s * 1.3, s * 0.55, s);
+    dummy.updateMatrix();
+    pebbleInst.setMatrixAt(i, dummy.matrix);
+  }
+  for (let i = 0; i < 220; i++) {
+    const sp = allTreeSpecs[Math.floor(rand() * allTreeSpecs.length)];
+    const a = rand() * Math.PI * 2;
+    const rr = 1.2 + rand() * 3.4 * sp.scale;
+    const fx = sp.x + Math.cos(a) * rr;
+    const fz = sp.z + Math.sin(a) * rr;
+    dummy.position.set(fx, getTerrainHeight(fx, fz) + 0.1, fz);
+    dummy.rotation.set(0, rand() * 6, 0);
+    dummy.scale.set(1.0, 0.78, 1.0);
+    dummy.updateMatrix();
+    fallenInst.setMatrixAt(i, dummy.matrix);
+    fColor.setHex(fallenColors[sp.type] || 0x991c18);
+    fallenInst.setColorAt(i, fColor);
+  }
+  bushInst.instanceMatrix.needsUpdate = true;
+  pebbleInst.instanceMatrix.needsUpdate = true;
+  fallenInst.instanceMatrix.needsUpdate = true;
+  if (fallenInst.instanceColor) fallenInst.instanceColor.needsUpdate = true;
+  scene.add(bushInst, pebbleInst, fallenInst);
+
+  // 14. Realistic Grazing Sheep (non-blocky smooth capsules) & Chickens + Butterflies + Birds + Clouds + Dust Motes
   const woolMat = new THREE.MeshStandardMaterial({ color: 0xddd7c8, roughness: 0.95 });
   const sheepFaceMat = new THREE.MeshStandardMaterial({ color: 0x3b352f, roughness: 0.85 });
   for (let i = 0; i < 12; i++) {
@@ -1102,6 +1382,30 @@ export function buildWorld(scene) {
     g.position.set(sx, getTerrainHeight(sx, sz), sz);
     scene.add(g);
     animated.sheep.push({ group: g, homeX: sx, homeZ: sz, angle: rand() * 6.28, phase: rand() * 6.28 });
+  }
+
+  // Fluttering Golden-Hour Meadow Butterflies (18)
+  const bfColors = [0xf5c869, 0x9fd0e8, 0xf29f6d, 0xeee4d2];
+  const bfWingGeo = new THREE.PlaneGeometry(0.19, 0.14);
+  for (let i = 0; i < 18; i++) {
+    const bfMat = new THREE.MeshBasicMaterial({ color: bfColors[i % bfColors.length], side: THREE.DoubleSide });
+    const bg = new THREE.Group();
+    const lw = new THREE.Mesh(bfWingGeo, bfMat); lw.position.x = -0.095;
+    const rw = new THREE.Mesh(bfWingGeo, bfMat); rw.position.x = 0.095;
+    bg.add(lw, rw);
+    const a = rand() * Math.PI * 2;
+    const rr = 14 + rand() * 115;
+    const bx = Math.cos(a) * rr;
+    const bz = Math.sin(a) * rr;
+    scene.add(bg);
+    animated.butterflies.push({
+      group: bg, lw, rw,
+      cx: bx, cz: bz,
+      baseY: getTerrainHeight(bx, bz) + 1.5 + rand() * 2.2,
+      rad: 3.5 + rand() * 6.5,
+      speed: 0.75 + rand() * 0.65,
+      phase: rand() * 6.28,
+    });
   }
 
   // Soft wispy sunlit clouds

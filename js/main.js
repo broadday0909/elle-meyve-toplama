@@ -8,7 +8,10 @@ import {
   buildCharacter,
   animateCharacter,
   buildDrivableVehicle,
+  fpShadeMaterials,
 } from './items.js';
+import { createDustTexture, createTireTrackTexture } from './textures.js';
+import { createPostFX } from './postfx.js';
 import {
   buildWorld,
   getTerrainHeight,
@@ -306,6 +309,75 @@ scene.add(fillLight);
 // Build Interconnected Estate World
 const world = buildWorld(scene);
 
+// Post-Processing Composer (Bloom + Volumetric Radial Sun Shafts + Color Grading + Vignette)
+const postFX = createPostFX(renderer);
+
+// Lightweight Procedural IBL Environment Map (PMREMGenerator — real sky/sun reflections on paint, chrome, glass, metal!)
+const pmrem = new THREE.PMREMGenerator(renderer);
+let envRT = null;
+function updateIBL(m) {
+  const iblScene = new THREE.Scene();
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(40, 20, 12),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        topC: { value: new THREE.Color(m.top) },
+        horC: { value: new THREE.Color(m.hor) },
+        gndC: { value: new THREE.Color(m.hemiGnd) },
+        sunC: { value: new THREE.Color(m.sun) },
+        sunD: { value: new THREE.Vector3(...m.sunPos).normalize() },
+      },
+      vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform vec3 topC, horC, gndC, sunC, sunD; varying vec3 vD; void main(){ float h=vD.y; vec3 c = h>0.0 ? mix(horC, topC, smoothstep(0.0,0.7,h)) : mix(horC*0.6, gndC, smoothstep(0.0,-0.4,h)); float s=max(dot(normalize(vD),sunD),0.0); c += sunC * pow(s, 14.0) * 1.4; gl_FragColor = vec4(c,1.0); }`,
+    })
+  );
+  iblScene.add(skyDome);
+  const nextRT = pmrem.fromScene(iblScene, 0.04);
+  if (envRT) envRT.dispose();
+  envRT = nextRT;
+  scene.environment = envRT.texture;
+}
+
+// Vehicle & Sprint Dust Plumes + Fading Tire Track Decals
+const dustTex = createDustTexture();
+const trackTex = createTireTrackTexture();
+const dustPuffs = [];
+const tireTracks = [];
+const trackGeo = new THREE.PlaneGeometry(0.46, 1.05);
+trackGeo.rotateX(-Math.PI / 2);
+
+function spawnDustPuff(x, y, z, scale = 1.0) {
+  if (dustPuffs.length > 52) {
+    const old = dustPuffs.shift();
+    scene.remove(old.sprite);
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, transparent: true, opacity: 0.42, depthWrite: false }));
+  sp.position.set(x, y + 0.25, z);
+  sp.scale.set(scale, scale, 1);
+  scene.add(sp);
+  dustPuffs.push({ sprite: sp, age: 0, life: 0.9 + Math.random() * 0.45, baseScale: scale, vy: 0.55 + Math.random() * 0.35 });
+}
+
+function spawnTireTrack(x, y, z, yaw) {
+  if (tireTracks.length > 84) {
+    const old = tireTracks.shift();
+    scene.remove(old.mesh);
+  }
+  const mat = new THREE.MeshBasicMaterial({ map: trackTex, transparent: true, opacity: 0.45, depthWrite: false });
+  const mesh = new THREE.Mesh(trackGeo, mat);
+  mesh.position.set(x, y + 0.055, z);
+  mesh.rotation.y = yaw;
+  scene.add(mesh);
+  tireTracks.push({ mesh, age: 0, life: 9.0 });
+}
+
+const fpShadeBaseColors = fpShadeMaterials.map((mat) => mat.color.clone());
+let currentHandShade = 1.0;
+const sunDirVec = new THREE.Vector3(-0.78, 0.23, -0.58).normalize();
+let dustTimer = 0;
+let trackTimer = 0;
+
 // ---------- Redesigned Realistic Character & First-Person Rig ----------
 const character = buildCharacter();
 scene.add(character.root);
@@ -431,10 +503,13 @@ function applyMood(idx) {
   u.sunColor.value.setHex(m.sun);
   const sunVec = new THREE.Vector3(...m.sunPos).normalize();
   u.sunDir.value.copy(sunVec);
+  sunDirVec.copy(sunVec);
   if (world.animated.waterMat) {
     world.animated.waterMat.uniforms.uSunDir.value.copy(sunVec);
     world.animated.waterMat.uniforms.uSunColor.value.setHex(m.sunCol);
+    world.animated.waterMat.uniforms.uSkyTint.value.setHex(m.mid);
   }
+  updateIBL(m);
   scene.fog.color.setHex(m.fog);
   scene.fog.density = m.fogD;
   sunLight.color.setHex(m.sunCol);
@@ -1073,6 +1148,7 @@ function applyGraphicsQuality() {
   renderer.setPixelRatio(settings.highGfx ? Math.min(window.devicePixelRatio || 1, 2.0) : 1.0);
   renderer.setSize(window.innerWidth, window.innerHeight);
   sunLight.shadow.mapSize.set(settings.highGfx ? 1536 : 512, settings.highGfx ? 1536 : 512);
+  postFX.resize();
 }
 function syncSettingsUI() {
   setSound.textContent = sfx.enabled ? 'Açık' : 'Kapalı';
@@ -1192,8 +1268,9 @@ window.addEventListener('resize', () => {
   const h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+  renderer.setPixelRatio(settings.highGfx ? Math.min(window.devicePixelRatio || 1, 2.0) : 1.0);
   renderer.setSize(w, h);
+  postFX.resize();
 });
 
 // ---------- Collision Resolution (respecting Stage Gates & Estate Boundaries) ----------
@@ -1492,6 +1569,29 @@ function tick() {
         }
       }
 
+      // Rear tire dirt dust plumes & fading tread tracks
+      if (Math.abs(vehicle.speed) > 2.2) {
+        dustTimer -= dt;
+        trackTimer -= dt;
+        const rSin = Math.sin(vehicle.yaw), rCos = Math.cos(vehicle.yaw);
+        if (dustTimer <= 0) {
+          [-0.95, 0.95].forEach((side) => {
+            const dx = vehicle.pos.x + rSin * 1.35 + rCos * side;
+            const dz = vehicle.pos.z + rCos * 1.35 - rSin * side;
+            spawnDustPuff(dx, getTerrainHeight(dx, dz), dz, 0.95 + Math.min(0.8, Math.abs(vehicle.speed) / 28));
+          });
+          dustTimer = 0.08;
+        }
+        if (trackTimer <= 0) {
+          [-0.95, 0.95].forEach((side) => {
+            const tx = vehicle.pos.x + rSin * 1.2 + rCos * side;
+            const tz = vehicle.pos.z + rCos * 1.2 - rSin * side;
+            spawnTireTrack(tx, getTerrainHeight(tx, tz), tz, vehicle.yaw);
+          });
+          trackTimer = 0.14;
+        }
+      }
+
       // Smooth chase / cockpit camera
       const targetFov = sprinting ? 66 : 59;
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
@@ -1510,7 +1610,7 @@ function tick() {
       } else {
         const eye = new THREE.Vector3(-0.36, 1.58, -0.02).applyEuler(vehicle.root.rotation).add(vehicle.pos);
         camera.position.copy(eye);
-        camera.rotation.set(player.pitch, vehicle.yaw, 0, 'YXZ');
+        camera.rotation.set(player.pitch, vehicle.yaw, -vehicle.roll * 0.45, 'YXZ');
       }
     } else {
       // ---------- REALISTIC ON-FOOT WALKING & SPRINTING PHYSICS ----------
@@ -1542,6 +1642,14 @@ function tick() {
       const speedNorm = Math.min(1.5, horizSpeed / 7.8);
       if (horizSpeed > 0.6) {
         sfx.playStep(sprinting);
+        // Subtle sprint foot dust puffs
+        if (sprinting) {
+          dustTimer -= dt;
+          if (dustTimer <= 0) {
+            spawnDustPuff(player.pos.x + (Math.random() - 0.5) * 0.4, player.pos.y, player.pos.z + (Math.random() - 0.5) * 0.4, 0.65);
+            dustTimer = 0.16;
+          }
+        }
         // Smoothly rotate character body along movement velocity vector!
         const desiredCharYaw = Math.atan2(-player.vel.x, -player.vel.z);
         let diff = desiredCharYaw - player.charYaw;
@@ -1563,7 +1671,7 @@ function tick() {
         seated: false,
       });
 
-      // First-person realistic hand sway + smooth walking stride bob
+      // First-person realistic hand sway + smooth walking stride bob + dynamic tree canopy shade!
       fpHand.visible = !thirdPerson;
       fpGearHolder.visible = !thirdPerson;
       if (!thirdPerson) {
@@ -1571,7 +1679,7 @@ function tick() {
         const bobAmp = Math.min(1, speedNorm) * (sprinting ? 0.042 : 0.022);
         fpHand.position.set(
           0.36 + Math.cos(gPh) * bobAmp * 0.8,
-          -0.28 + Math.abs(Math.sin(gPh)) * bobAmp + Math.sin(envTime * 2) * 0.004 + player.pickAnim * 0.14,
+          -0.28 + Math.abs(Math.sin(gPh)) * bobAmp + Math.sin(envTime * 2.1) * 0.005 + player.pickAnim * 0.14,
           -0.52 - player.pickAnim * 0.24
         );
         fpHand.rotation.x = player.pickAnim * 0.42;
@@ -1585,6 +1693,23 @@ function tick() {
           const ready = (save.skills.one_hit || 0) >= 1 && oneHitCooldown <= 0;
           fpHand.userData.readyHalo.material.opacity = ready ? 0.45 + Math.sin(envTime * 4) * 0.2 : 0;
         }
+        // Check if stepping beneath an orchard tree canopy to tint hand & basket cool shaded
+        let underCanopy = false;
+        for (let i = 0; i < world.trees.length; i++) {
+          const tr = world.trees[i];
+          const rr = tr.isGiant ? 5.8 : 3.2;
+          if (Math.abs(player.pos.x - tr.x) < rr && Math.abs(player.pos.z - tr.z) < rr) {
+            if (Math.hypot(player.pos.x - tr.x, player.pos.z - tr.z) < rr) {
+              underCanopy = true;
+              break;
+            }
+          }
+        }
+        const targetShade = underCanopy ? 0.66 : 1.0;
+        currentHandShade += (targetShade - currentHandShade) * (1 - Math.exp(-6.5 * dt));
+        for (let i = 0; i < fpShadeMaterials.length; i++) {
+          fpShadeMaterials[i].color.copy(fpShadeBaseColors[i]).multiplyScalar(currentHandShade);
+        }
       }
 
       // Spin wheelbarrow wheel smoothly when walking
@@ -1592,7 +1717,7 @@ function tick() {
         tpGearObj.wheels.forEach((w) => { w.rotation.x -= horizSpeed * dt * 2.4; });
       }
 
-      // Camera positioning (3rd-person smooth over-the-shoulder OR 1st-person natural stride!)
+      // Camera positioning (1st-person natural stride + gentle idle breathing sway!)
       const targetFov = sprinting ? 64 : 58;
       camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-7 * dt));
       camera.updateProjectionMatrix();
@@ -1612,9 +1737,11 @@ function tick() {
           player.pos.z - Math.cos(player.yaw) * 4.5
         );
       } else {
-        const headBob = Math.abs(Math.sin(character.gaitPhase)) * 0.055 * Math.min(1, speedNorm);
+        const breath = Math.sin(envTime * 1.9) * 0.014 * (1 - Math.min(1, speedNorm));
+        const headBob = Math.abs(Math.sin(character.gaitPhase)) * 0.055 * Math.min(1, speedNorm) + breath;
+        const swayRoll = Math.sin(character.gaitPhase) * 0.008 * Math.min(1, speedNorm);
         camera.position.set(player.pos.x, player.pos.y + 1.66 + headBob, player.pos.z);
-        camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+        camera.rotation.set(player.pitch, player.yaw, swayRoll, 'YXZ');
       }
     }
 
@@ -1674,9 +1801,64 @@ function tick() {
     }
   }
 
-  // Animate Environment (Water specular ripples, waterfall, windmill, sheep, birds, clouds, smoke, dust)
+  // Animate Environment (Wind, Water specular ripples, waterfall mist, butterflies, dust, tire tracks, birds, clouds, smoke)
+  if (world.animated.windUniforms) world.animated.windUniforms.uTime.value = envTime;
   if (world.animated.waterMat) world.animated.waterMat.uniforms.uTime.value = envTime;
   if (world.animated.waterfallTex) world.animated.waterfallTex.offset.y -= dt * 0.95;
+  if (world.animated.mistPuffs) {
+    world.animated.mistPuffs.forEach((p) => {
+      p.age = (p.age + dt * p.speed) % 1;
+      p.sprite.position.set(
+        p.origin.x + Math.sin(envTime * 0.8 + p.age * 3) * 1.4 * p.age,
+        p.origin.y + p.age * 3.8,
+        p.origin.z - p.age * 2.2
+      );
+      const sc = 2.8 + p.age * 5.2;
+      p.sprite.scale.set(sc, sc * 0.72, 1);
+      p.sprite.material.opacity = Math.sin(p.age * Math.PI) * 0.34;
+    });
+  }
+  if (world.animated.butterflies) {
+    world.animated.butterflies.forEach((b) => {
+      const a = envTime * b.speed + b.phase;
+      b.group.position.set(
+        b.cx + Math.cos(a) * b.rad,
+        b.baseY + Math.sin(envTime * 2.6 + b.phase) * 0.55,
+        b.cz + Math.sin(a * 0.85) * b.rad
+      );
+      b.group.rotation.y = -a;
+      const flap = Math.sin(envTime * 19 + b.phase) * 0.85;
+      b.lw.rotation.z = flap;
+      b.rw.rotation.z = -flap;
+    });
+  }
+  for (let i = dustPuffs.length - 1; i >= 0; i--) {
+    const d = dustPuffs[i];
+    d.age += dt;
+    const t = d.age / d.life;
+    if (t >= 1) {
+      scene.remove(d.sprite);
+      d.sprite.material.dispose();
+      dustPuffs.splice(i, 1);
+      continue;
+    }
+    d.sprite.position.y += d.vy * dt;
+    const sc = d.baseScale * (1.0 + t * 1.65);
+    d.sprite.scale.set(sc, sc, 1);
+    d.sprite.material.opacity = (1 - t) * 0.38;
+  }
+  for (let i = tireTracks.length - 1; i >= 0; i--) {
+    const tr = tireTracks[i];
+    tr.age += dt;
+    const t = tr.age / tr.life;
+    if (t >= 1) {
+      scene.remove(tr.mesh);
+      tr.mesh.material.dispose();
+      tireTracks.splice(i, 1);
+      continue;
+    }
+    tr.mesh.material.opacity = (1 - t) * 0.44;
+  }
   world.animated.windmillBlades.forEach((h) => { h.rotation.z -= dt * 0.55; });
   world.animated.clouds.forEach((c) => {
     c.angle += c.speed * dt;
@@ -1745,7 +1927,16 @@ function tick() {
     }
   }
 
-  renderer.render(scene, camera);
+  if (settings.highGfx) {
+    postFX.render(scene, camera, sunDirVec, {
+      bloomStrength: MOODS[moodIdx].dusk ? 0.46 : 0.28,
+      rayStrength: MOODS[moodIdx].dusk ? 0.88 : 0.55,
+      warmth: moodIdx === 0 ? 0.068 : moodIdx === 1 ? 0.048 : moodIdx === 2 ? 0.015 : -0.025,
+      rayColor: MOODS[moodIdx].sunCol,
+    });
+  } else {
+    renderer.render(scene, camera);
+  }
 }
 
 // Expose a clean read-only debug hook for testing verification without polluting screen UI
