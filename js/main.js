@@ -12,6 +12,8 @@ import {
 import {
   buildWorld,
   getTerrainHeight,
+  getZoneName,
+  ROAD_SEGMENTS,
   FRUIT_DEFS,
   ORCHARDS,
   MARKET_POS,
@@ -170,9 +172,31 @@ let moodIdx = 0; // Always launches in Sharp Golden Sunset!
 
 // ---------- DOM ----------
 const canvas = document.getElementById('game-canvas');
-const touchLayer = document.getElementById('touch-layer');
-const touchMove = document.getElementById('touch-move');
-const touchLook = document.getElementById('touch-look');
+const hud = document.getElementById('hud');
+const crosshair = document.getElementById('crosshair');
+const lookZone = document.getElementById('look-zone');
+const joyZone = document.getElementById('joy-zone');
+const joyKnob = document.getElementById('joy-knob');
+const actionPad = document.getElementById('action-pad');
+
+const hudGold = document.getElementById('hud-gold');
+const hudLoad = document.getElementById('hud-load');
+const hudZone = document.getElementById('hud-zone');
+const hudStage = document.getElementById('hud-stage');
+const hudMillion = document.getElementById('hud-million');
+const hudMillionFill = document.getElementById('hud-million-fill');
+const minimapCanvas = document.getElementById('minimap');
+const mmCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
+
+const btnCam = document.getElementById('btn-cam');
+const btnMood = document.getElementById('btn-mood');
+const btnSound = document.getElementById('btn-sound');
+const btnMenu = document.getElementById('btn-menu');
+
+const btnPick = document.getElementById('btn-pick');
+const btnOneHit = document.getElementById('btn-onehit');
+const ohLabel = document.getElementById('oh-label');
+const btnVehicle = document.getElementById('btn-vehicle');
 const btnSprint = document.getElementById('btn-sprint');
 const sprintArc = document.getElementById('sprint-arc');
 
@@ -201,6 +225,15 @@ const btnReset = document.getElementById('btn-reset');
 
 const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
 const sfx = new SoundFX();
+
+function setGameplayHudVisible(show) {
+  const fn = show ? 'remove' : 'add';
+  hud.classList[fn]('hidden');
+  crosshair.classList[fn]('hidden');
+  lookZone.classList[fn]('hidden');
+  joyZone.classList[fn]('hidden');
+  actionPad.classList[fn]('hidden');
+}
 
 // ---------- Three.js Maximum Realistic Renderer Setup ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -807,13 +840,13 @@ function openPause() {
       ? `Yeniden doluyor (${Math.ceil(oneHitCooldown)} sn / 200 sn)`
       : 'Hazır (Q / Sağ Tık)';
   pauseOverlay.classList.remove('hidden');
-  btnSprint.classList.add('hidden');
+  setGameplayHudVisible(false);
 }
 
 function closePause() {
   pauseOverlay.classList.add('hidden');
   gameState = 'playing';
-  btnSprint.classList.remove('hidden');
+  setGameplayHudVisible(true);
 }
 
 // ---------- Controls (PC & Invisible Touch Gestures) ----------
@@ -915,48 +948,56 @@ btnSprint.addEventListener('mousedown', (e) => {
   btnSprint.classList.toggle('active', sprintHeld);
 });
 
-// Invisible Mobile Touch Controls (Left half = drag walk/drive, Right half = drag look / tap pick / double-tap 1-hit)
+// Visible Virtual Joystick (Stick — works with touch AND mouse drag!)
 const touchJoy = { active: false, id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
 const touchCam = { active: false, id: null, lx: 0, ly: 0, moved: 0, lastTap: 0 };
 
-touchMove.addEventListener('touchstart', (e) => {
-  if (gameState !== 'playing') return;
-  const t = e.changedTouches[0];
-  touchJoy.active = true;
-  touchJoy.id = t.identifier;
-  touchJoy.sx = t.clientX;
-  touchJoy.sy = t.clientY;
-  touchJoy.dx = 0;
-  touchJoy.dy = 0;
-}, { passive: true });
+function updateJoyKnob() {
+  if (!joyKnob) return;
+  joyKnob.style.transform = `translate(${touchJoy.dx * 34}px, ${touchJoy.dy * 34}px)`;
+}
 
-touchMove.addEventListener('touchmove', (e) => {
-  if (!touchJoy.active) return;
-  for (const t of e.changedTouches) {
-    if (t.identifier === touchJoy.id) {
-      const rx = (t.clientX - touchJoy.sx) / 56;
-      const ry = (t.clientY - touchJoy.sy) / 56;
-      const mag = Math.hypot(rx, ry);
-      const clamp = mag > 1 ? 1 / mag : 1;
-      touchJoy.dx = rx * clamp;
-      touchJoy.dy = ry * clamp;
-    }
-  }
-}, { passive: true });
+joyZone.addEventListener('pointerdown', (e) => {
+  if (gameState !== 'playing') return;
+  e.stopPropagation();
+  const rect = joyZone.getBoundingClientRect();
+  touchJoy.active = true;
+  touchJoy.id = e.pointerId;
+  touchJoy.sx = rect.left + rect.width * 0.5;
+  touchJoy.sy = rect.top + rect.height * 0.5;
+  joyZone.setPointerCapture?.(e.pointerId);
+  const rx = (e.clientX - touchJoy.sx) / 48;
+  const ry = (e.clientY - touchJoy.sy) / 48;
+  const mag = Math.hypot(rx, ry);
+  const clamp = mag > 1 ? 1 / mag : 1;
+  touchJoy.dx = rx * clamp;
+  touchJoy.dy = ry * clamp;
+  updateJoyKnob();
+});
+
+joyZone.addEventListener('pointermove', (e) => {
+  if (!touchJoy.active || e.pointerId !== touchJoy.id) return;
+  const rx = (e.clientX - touchJoy.sx) / 48;
+  const ry = (e.clientY - touchJoy.sy) / 48;
+  const mag = Math.hypot(rx, ry);
+  const clamp = mag > 1 ? 1 / mag : 1;
+  touchJoy.dx = rx * clamp;
+  touchJoy.dy = ry * clamp;
+  updateJoyKnob();
+});
 
 const resetTouchJoy = (e) => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === touchJoy.id) {
-      touchJoy.active = false;
-      touchJoy.dx = 0;
-      touchJoy.dy = 0;
-    }
+  if (touchJoy.active && (!e || e.pointerId === touchJoy.id)) {
+    touchJoy.active = false;
+    touchJoy.dx = 0;
+    touchJoy.dy = 0;
+    updateJoyKnob();
   }
 };
-touchMove.addEventListener('touchend', resetTouchJoy, { passive: true });
-touchMove.addEventListener('touchcancel', resetTouchJoy, { passive: true });
+joyZone.addEventListener('pointerup', resetTouchJoy);
+joyZone.addEventListener('pointercancel', resetTouchJoy);
 
-touchLook.addEventListener('touchstart', (e) => {
+lookZone.addEventListener('touchstart', (e) => {
   if (gameState !== 'playing') return;
   const t = e.changedTouches[0];
   touchCam.active = true;
@@ -966,7 +1007,7 @@ touchLook.addEventListener('touchstart', (e) => {
   touchCam.moved = 0;
 }, { passive: true });
 
-touchLook.addEventListener('touchmove', (e) => {
+lookZone.addEventListener('touchmove', (e) => {
   if (!touchCam.active) return;
   for (const t of e.changedTouches) {
     if (t.identifier === touchCam.id) {
@@ -981,14 +1022,13 @@ touchLook.addEventListener('touchmove', (e) => {
   }
 }, { passive: true });
 
-touchLook.addEventListener('touchend', (e) => {
+lookZone.addEventListener('touchend', (e) => {
   for (const t of e.changedTouches) {
     if (t.identifier === touchCam.id) {
       touchCam.active = false;
       if (touchCam.moved < 16) {
         const now = performance.now();
         if (now - touchCam.lastTap < 310) {
-          // Double tap: exit vehicle if driving, otherwise trigger Tek Vuruş Hasat!
           if (inVehicle) exitVehicle();
           else triggerOneHitSkill();
         } else {
@@ -1000,12 +1040,31 @@ touchLook.addEventListener('touchend', (e) => {
   }
 }, { passive: true });
 
+// Action Pad & Mini HUD Buttons
+btnPick.addEventListener('click', (e) => { e.stopPropagation(); triggerPrimaryAction(); });
+btnOneHit.addEventListener('click', (e) => { e.stopPropagation(); triggerOneHitSkill(); });
+btnVehicle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!save.ownedGear.includes('tasima_arabasi')) return;
+  if (inVehicle) exitVehicle();
+  else enterVehicle();
+});
+btnCam.addEventListener('click', (e) => { e.stopPropagation(); thirdPerson = !thirdPerson; });
+btnMood.addEventListener('click', (e) => { e.stopPropagation(); applyMood(moodIdx + 1); });
+btnSound.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sfx.setEnabled(!sfx.enabled);
+  btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
+  wsSound.textContent = sfx.enabled ? '🔊' : '🔇';
+});
+btnMenu.addEventListener('click', (e) => { e.stopPropagation(); openPause(); });
+
 // UI Button Bindings
 btnPlay.addEventListener('click', () => {
   sfx.unlock();
   startOverlay.classList.add('hidden');
-  btnSprint.classList.remove('hidden');
-  if (isTouchDevice) touchLayer.classList.remove('hidden');
+  setGameplayHudVisible(true);
+  btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
   try { window.screen?.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch {}
   gameState = 'playing';
 });
@@ -1103,6 +1162,111 @@ function resolveCollisions(pos, radius) {
   }
 }
 
+// ---------- Live HUD & Minimap (Strictly NO "toplandı" text!) ----------
+let hudTick = 0;
+function drawMinimap() {
+  if (!mmCtx) return;
+  const w = minimapCanvas.width;
+  const h = minimapCanvas.height;
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  const scale = (w * 0.48) / 220;
+
+  mmCtx.clearRect(0, 0, w, h);
+  mmCtx.fillStyle = '#253020';
+  mmCtx.fillRect(0, 0, w, h);
+
+  // Roads
+  mmCtx.strokeStyle = 'rgba(196, 168, 124, 0.55)';
+  mmCtx.lineWidth = 3;
+  for (const [ax, az, bx, bz] of ROAD_SEGMENTS) {
+    mmCtx.beginPath();
+    mmCtx.moveTo(cx + ax * scale, cy + az * scale);
+    mmCtx.lineTo(cx + bx * scale, cy + bz * scale);
+    mmCtx.stroke();
+  }
+
+  // Orchards
+  Object.values(ORCHARDS).forEach((o) => {
+    const unlocked = save.unlocked[o.id];
+    mmCtx.beginPath();
+    mmCtx.arc(cx + o.x * scale, cy + o.z * scale, o.r * scale, 0, Math.PI * 2);
+    mmCtx.fillStyle = unlocked
+      ? (o.id === 'apple' ? 'rgba(168,46,42,0.48)' : o.id === 'pear' ? 'rgba(128,154,54,0.48)' : 'rgba(214,108,32,0.48)')
+      : 'rgba(60,60,56,0.52)';
+    mmCtx.fill();
+    mmCtx.strokeStyle = unlocked ? 'rgba(235,215,175,0.4)' : 'rgba(140,140,130,0.28)';
+    mmCtx.lineWidth = 1;
+    mmCtx.stroke();
+  });
+
+  // Pond
+  mmCtx.beginPath();
+  mmCtx.arc(cx + POND_POS.x * scale, cy + POND_POS.z * scale, POND_POS.r * scale, 0, Math.PI * 2);
+  mmCtx.fillStyle = 'rgba(46, 98, 118, 0.78)';
+  mmCtx.fill();
+
+  // Village Plaza dot
+  mmCtx.beginPath();
+  mmCtx.arc(cx, cy, 24 * scale, 0, Math.PI * 2);
+  mmCtx.fillStyle = 'rgba(176, 158, 134, 0.65)';
+  mmCtx.fill();
+
+  // Workshop & Market markers
+  mmCtx.fillStyle = '#5eead4';
+  mmCtx.fillRect(cx + WORKSHOP_POS.x * scale - 2.5, cy + WORKSHOP_POS.z * scale - 2.5, 5, 5);
+  mmCtx.fillStyle = '#fbbf24';
+  mmCtx.fillRect(cx + MARKET_POS.x * scale - 2.5, cy + MARKET_POS.z * scale - 2.5, 5, 5);
+
+  // Owned Vehicle marker
+  if (save.ownedGear.includes('tasima_arabasi') && !inVehicle) {
+    mmCtx.fillStyle = '#86efac';
+    mmCtx.fillRect(cx + vehicle.pos.x * scale - 2.5, cy + vehicle.pos.z * scale - 2.5, 5, 5);
+  }
+
+  // Player directional arrow
+  const actorPos = inVehicle ? vehicle.pos : player.pos;
+  const px = cx + actorPos.x * scale;
+  const py = cy + actorPos.z * scale;
+  const heading = inVehicle ? vehicle.yaw : player.yaw;
+  mmCtx.save();
+  mmCtx.translate(px, py);
+  mmCtx.rotate(-heading);
+  mmCtx.fillStyle = '#fffaf0';
+  mmCtx.beginPath();
+  mmCtx.moveTo(0, -5);
+  mmCtx.lineTo(3.8, 4);
+  mmCtx.lineTo(0, 2.2);
+  mmCtx.lineTo(-3.8, 4);
+  mmCtx.closePath();
+  mmCtx.fill();
+  mmCtx.restore();
+}
+
+function updateHUD() {
+  const total = getTotalPicked();
+  const actorPos = inVehicle ? vehicle.pos : player.pos;
+  hudGold.textContent = save.gold.toLocaleString('tr-TR');
+  hudLoad.textContent = `${getLoadCount().toLocaleString('tr-TR')} / ${getLoadCapacity().toLocaleString('tr-TR')}`;
+  hudZone.textContent = getZoneName(actorPos.x, actorPos.z);
+  hudStage.textContent = getCurrentStageInfo().title;
+  hudMillion.textContent = `${total.toLocaleString('tr-TR')} / 1.000.000`;
+  hudMillionFill.style.width = `${Math.min(100, (total / MILLION_GOAL) * 100)}%`;
+
+  const ohUnlocked = (save.skills.one_hit || 0) >= 1;
+  btnOneHit.classList.toggle('ready', ohUnlocked && oneHitCooldown <= 0);
+  btnOneHit.classList.toggle('cooling', ohUnlocked && oneHitCooldown > 0);
+  if (!ohUnlocked) ohLabel.textContent = '🔒';
+  else if (oneHitCooldown > 0) ohLabel.textContent = `${Math.ceil(oneHitCooldown)}s`;
+  else ohLabel.textContent = 'HAZIR';
+
+  const hasCar = save.ownedGear.includes('tasima_arabasi');
+  btnVehicle.classList.toggle('hidden', !hasCar);
+  if (hasCar) btnVehicle.textContent = inVehicle ? '🚶' : '🚜';
+
+  drawMinimap();
+}
+
 // ---------- Main Realistic Animation & Physics Loop ----------
 const clock = new THREE.Clock();
 let envTime = 0;
@@ -1114,6 +1278,11 @@ function tick() {
   requestAnimationFrame(tick);
   const dt = Math.min(0.05, clock.getDelta());
   envTime += dt;
+  hudTick -= dt;
+  if (gameState === 'playing' && hudTick <= 0) {
+    updateHUD();
+    hudTick = 0.12;
+  }
 
   // Smoothly swing open unlocked wrought-iron estate gates
   for (const key of ['pear', 'orange']) {

@@ -367,7 +367,7 @@ export function buildWorld(scene) {
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  // 3. Courtyard Cobblestones
+  // 3. Courtyard Cobblestones + Dressed Stone Curb + Lantern Posts + Props
   const plaza = new THREE.Mesh(
     new THREE.CircleGeometry(24, 42),
     new THREE.MeshLambertMaterial({ map: cobbleTex })
@@ -376,6 +376,72 @@ export function buildWorld(scene) {
   plaza.position.y = 0.045;
   plaza.receiveShadow = true;
   scene.add(plaza);
+
+  const curb = new THREE.Mesh(new THREE.TorusGeometry(24.0, 0.36, 8, 48), stoneMat);
+  curb.rotation.x = Math.PI / 2;
+  curb.position.y = 0.14;
+  curb.receiveShadow = true;
+  scene.add(curb);
+
+  // Courtyard Wrought-Iron Lantern Posts
+  const lanternBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd58f });
+  const lampPostCoords = [[-10, 12], [10, 12], [-18, -4], [18, -4], [-10, -20], [10, -20]];
+  lampPostCoords.forEach(([lx, lz]) => {
+    const ly = getTerrainHeight(lx, lz);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 4.2, 8), ironMat);
+    pole.position.set(lx, ly + 2.1, lz); pole.castShadow = true; scene.add(pole);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.2, 0.18, 8), ironMat);
+    cap.position.set(lx, ly + 4.35, lz); scene.add(cap);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), lanternBulbMat);
+    bulb.position.set(lx, ly + 4.18, lz); scene.add(bulb);
+    addLanternHalo(lx, ly + 4.18, lz, 2.8);
+  });
+
+  // Harvest Crates & Golden Hay Bales for rich lived-in farm detail
+  const hayMat = new THREE.MeshLambertMaterial({ color: 0xb9964f });
+  const hayPositions = [[-20, -14, 0.2], [-21.4, -12.6, 0.8], [20.5, -13.5, 0.5], [-40, -54, 0.4], [-42, -55, 1.1]];
+  hayPositions.forEach(([hx, hz, ry]) => {
+    const hy = getTerrainHeight(hx, hz);
+    const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.35, 12), hayMat);
+    bale.rotation.z = Math.PI / 2; bale.rotation.y = ry;
+    bale.position.set(hx, hy + 0.8, hz); bale.castShadow = true; bale.receiveShadow = true;
+    scene.add(bale);
+  });
+  const cratePositions = [[-10.2, -7.2], [-9.4, -7.8], [10.4, -7.2], [11.2, -6.4]];
+  cratePositions.forEach(([cx, cz], idx) => {
+    const cy = getTerrainHeight(cx, cz);
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.95), woodMat);
+    c.position.set(cx, cy + 0.36, cz); c.rotation.y = idx * 0.4; c.castShadow = true; c.receiveShadow = true;
+    scene.add(c);
+  });
+
+  // Natural Meadow Wildflowers (instanced subtle warm cream, buttercup & lavender dots)
+  const flGeo = new THREE.SphereGeometry(0.16, 6, 5);
+  const flMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const flColors = [0xf4ecd0, 0xe8c45e, 0xc3b4dc, 0xe8a490];
+  const flCount = 320;
+  const flInst = new THREE.InstancedMesh(flGeo, flMat, flCount);
+  const flDummy = new THREE.Object3D();
+  const flCol = new THREE.Color();
+  for (let i = 0; i < flCount; i++) {
+    const a = rand() * Math.PI * 2;
+    const rr = 26 + rand() * (PLAY_RADIUS - 38);
+    const fx = Math.cos(a) * rr;
+    const fz = Math.sin(a) * rr;
+    if (isOnPath(fx, fz, 0.8) || Math.hypot(fx - POND_POS.x, fz - POND_POS.z) < POND_POS.r + 3) {
+      flDummy.scale.setScalar(0);
+    } else {
+      flDummy.position.set(fx, getTerrainHeight(fx, fz) + 0.16, fz);
+      flDummy.scale.set(1.0 + rand() * 0.6, 0.65, 1.0 + rand() * 0.6);
+    }
+    flDummy.updateMatrix();
+    flInst.setMatrixAt(i, flDummy.matrix);
+    flCol.setHex(flColors[i % flColors.length]);
+    flInst.setColorAt(i, flCol);
+  }
+  flInst.instanceMatrix.needsUpdate = true;
+  if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
+  scene.add(flInst);
 
   // 4. Reflective Southern Pond, Rocky Waterfall Cliff, Timber Pier & Moored Boat
   const waterMat = createWaterMaterial();

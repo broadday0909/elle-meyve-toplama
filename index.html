@@ -16,20 +16,66 @@
     <!-- Crisp subtle optical lens contrast & edge vignette -->
     <div id="cine-grade"></div>
 
-    <!-- Görünmez Mobil Dokunmatik Hareket & Bakış Bölgeleri (ekranda hiçbir görsel öğe oluşturmaz) -->
-    <div id="touch-layer" class="hidden">
-      <div id="touch-move"></div>
-      <div id="touch-look"></div>
+    <!-- Subtle Center Crosshair -->
+    <div id="crosshair" class="hidden"><div class="ch-dot"></div></div>
+
+    <!-- Look Drag Surface (Right side of screen) -->
+    <div id="look-zone" class="hidden"></div>
+
+    <!-- Top HUD (No "toplandı" toast/banner!) -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="hud-row">
+          <div class="chip gold"><span>🪙</span><b id="hud-gold">0</b></div>
+          <div class="chip load"><span>🧺</span><b id="hud-load">0 / 60</b></div>
+          <div class="chip zone" id="hud-zone">Köy Meydanı</div>
+        </div>
+        <div class="hud-goal">
+          <div class="hud-goal-top">
+            <span id="hud-stage">Aşama 1: Elma Bahçesi</span>
+            <b id="hud-million">0 / 1.000.000</b>
+          </div>
+          <div class="hud-goal-bar"><div id="hud-million-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="minimap-wrap">
+          <canvas id="minimap" width="112" height="112"></canvas>
+          <span class="mm-n">K</span>
+        </div>
+        <div class="hud-mini-btns">
+          <button id="btn-cam" class="mini-btn" title="Kamera 3./1. Şahıs (V)">📷</button>
+          <button id="btn-mood" class="mini-btn" title="Atmosfer (L)">🌅</button>
+          <button id="btn-sound" class="mini-btn" title="Ses">🔊</button>
+          <button id="btn-menu" class="mini-btn" title="Menü (Esc)">⏸</button>
+        </div>
+      </div>
     </div>
 
-    <!-- EKRANDAKİ TEK GÖRÜNÜR ÖĞE: HIZLI KOŞMA -->
-    <button id="btn-sprint" class="sprint-only hidden" aria-label="Hızlı Koşma" title="Hızlı Koşma (Shift)">
-      <svg class="sprint-ring" viewBox="0 0 64 64">
-        <circle class="ring-bg" cx="32" cy="32" r="28" />
-        <circle id="sprint-arc" class="ring-fg" cx="32" cy="32" r="28" />
-      </svg>
-      <span class="sprint-icon">⚡</span>
-    </button>
+    <!-- On-Screen Virtual Joystick (Stick) -->
+    <div id="joy-zone" class="hidden">
+      <div id="joy-base">
+        <div id="joy-knob"></div>
+      </div>
+    </div>
+
+    <!-- On-Screen Action Controls -->
+    <div id="action-pad" class="hidden">
+      <button id="btn-vehicle" class="act-btn small hidden" title="Araca Bin / İn (E)">🚜</button>
+      <button id="btn-onehit" class="act-btn skill" title="Tek Vuruş Hasat (Q / Sağ Tık)">
+        <span class="oh-ico">💥</span>
+        <span id="oh-label" class="oh-sub">🔒</span>
+      </button>
+      <button id="btn-sprint" class="act-btn sprint" aria-label="Hızlı Koşma" title="Hızlı Koşma (Shift)">
+        <svg class="sprint-ring" viewBox="0 0 64 64">
+          <circle class="ring-bg" cx="32" cy="32" r="28" />
+          <circle id="sprint-arc" class="ring-fg" cx="32" cy="32" r="28" />
+        </svg>
+        <span class="sprint-icon">⚡</span>
+      </button>
+      <button id="btn-pick" class="act-btn pick" aria-label="Topla" title="Topla (Boşluk / Sol Tık)">✋</button>
+    </div>
 
     <!-- Başlangıç Ekranı -->
     <div id="start-overlay" class="overlay">
@@ -49,7 +95,7 @@
         <button id="btn-play" class="primary-btn">Oyuna Başla</button>
         <div class="controls-summary">
           <div><b>PC:</b> <b>WASD</b> yürü/sür • <b>Shift</b> hızlı koş • <b>Tık/Boşluk</b> topla • <b>Q/Sağ Tık</b> Tek Vuruş • <b>E</b> araba/kulübe • <b>V</b> kamera • <b>Esc</b> menü</div>
-          <div><b>Mobil:</b> Sol ekran sürükle yürü • Sağ ekran bak &amp; dokun topla • Çift dokun Tek Vuruş / araçtan in • <b>⚡</b> Hızlı Koş</div>
+          <div><b>Mobil:</b> Sol <b>stick</b> yürü/sür • Sağ ekran bak • <b>✋</b> Topla • <b>💥</b> Tek Vuruş • <b>⚡</b> Hızlı Koş • <b>🚜</b> Araba</div>
         </div>
       </div>
     </div>
