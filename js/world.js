@@ -779,7 +779,7 @@ export function buildWorld(scene) {
   scene.add(wallInst);
 
   // 11. REALISTIC ORCHARD TREES — Normal Trees (100 Fruits Each) & Giant Ancient Trees (500 Fruits Each)!
-  // Each orchard: 64 Normal Trees (6,400 fruits) + 10 Giant Ancient Trees (5,000 fruits) = 11,400 fruits/orchard!
+  // Each orchard: 108 Normal Trees (10,800 fruits) + 16 Giant Ancient Trees (8,000 fruits) = 18,800 fruits/orchard!
   const trunkGeo = createGnarledTrunkGeo();
   const limbGeo = new THREE.CylinderGeometry(0.08, 0.17, 2.35, 7);
   const crownCoreGeo = new THREE.SphereGeometry(1.0, 12, 9);
@@ -792,20 +792,20 @@ export function buildWorld(scene) {
   function populateOrchard(o, normalCount, giantCount) {
     const placed = [];
     const tryPlace = (isGiant) => {
-      const minSpacing = isGiant ? 17.5 : 10.5;
-      for (let attempt = 0; attempt < 90; attempt++) {
+      const minSpacing = isGiant ? 12.8 : 7.8;
+      for (let attempt = 0; attempt < 110; attempt++) {
         const ang = rand() * Math.PI * 2;
-        const rad = Math.sqrt(rand()) * (o.r - (isGiant ? 12 : 7));
+        const rad = Math.sqrt(rand()) * (o.r - (isGiant ? 10 : 5.5));
         const tx = o.x + Math.cos(ang) * rad;
         const tz = o.z + Math.sin(ang) * rad;
-        if (isOnPath(tx, tz, isGiant ? 5.6 : 3.2)) continue;
-        if (placed.some((p) => Math.hypot(p.x - tx, p.z - tz) < (p.isGiant || isGiant ? minSpacing : 10.2))) continue;
+        if (isOnPath(tx, tz, isGiant ? 4.8 : 2.8)) continue;
+        if (placed.some((p) => Math.hypot(p.x - tx, p.z - tz) < (p.isGiant || isGiant ? minSpacing : 7.6))) continue;
         const ty = getTerrainHeight(tx, tz);
-        const scale = isGiant ? (1.85 + rand() * 0.25) : (0.94 + rand() * 0.22);
+        const scale = isGiant ? (1.85 + rand() * 0.25) : (0.95 + rand() * 0.22);
         const spec = { x: tx, y: ty, z: tz, scale, rot: rand() * Math.PI * 2, isGiant, type: o.id };
         placed.push(spec);
         treeSpecsByType[o.id].push(spec);
-        colliders.push({ x: tx, z: tz, r: isGiant ? 1.35 : 0.72 });
+        colliders.push({ x: tx, z: tz, r: isGiant ? 1.3 : 0.68 });
         return true;
       }
       return false;
@@ -815,9 +815,9 @@ export function buildWorld(scene) {
     for (let i = 0; i < normalCount; i++) tryPlace(false);
   }
 
-  populateOrchard(ORCHARDS.apple, 64, 10);
-  populateOrchard(ORCHARDS.pear, 64, 10);
-  populateOrchard(ORCHARDS.orange, 64, 10);
+  populateOrchard(ORCHARDS.apple, 108, 16);
+  populateOrchard(ORCHARDS.pear, 108, 16);
+  populateOrchard(ORCHARDS.orange, 108, 16);
 
   const allTreeSpecs = [...treeSpecsByType.apple, ...treeSpecsByType.pear, ...treeSpecsByType.orange];
 

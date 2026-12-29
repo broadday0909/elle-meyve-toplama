@@ -269,7 +269,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.28;
+renderer.toneMappingExposure = 1.32;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -299,7 +299,7 @@ scene.add(sunLight);
 scene.add(sunLight.target);
 
 // Warm-cool atmospheric sky bounce light so shadow sides stay rich & detailed (never crushed black!)
-const fillLight = new THREE.DirectionalLight(0xbad6f2, 0.92);
+const fillLight = new THREE.DirectionalLight(0xbad6f2, 1.05);
 fillLight.position.set(85, 55, 75);
 scene.add(fillLight);
 
